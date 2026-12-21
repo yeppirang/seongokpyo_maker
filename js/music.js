@@ -596,7 +596,7 @@
       P.text(v.label, x1 + 0.5 * sp, vy + 1.25 * sp, fs * 0.66, 'start', null, '#000');
     });
     // 가사 행
-    const rowPitch = fs * 1.85, lineH = size * 1.3;
+    const rowPitch = fs * 1.85 * (opt.rowF || 1), lineH = size * 1.3;
     let ly = top + 4 * sp + 3.0 * sp + fs * 0.8;
     rows.forEach((r, ri) => {
       if (opt.numbers && r.num != null && r.num !== '') P.text(r.num + '.', xb - 0.55 * sp, ly, fs * 0.92, 'end');

@@ -190,7 +190,10 @@
 
   /* ================= 2쪽 (화답송) ================= */
   function page2(S) {
-    const P = S.psalm, scores = [], regs = [];
+    const P = S.psalm;
+    // 1차: 기본 간격으로 배치 → 남는 세로 공간을 줄 간격·단 사이에 나눠 A4 한 장을 채움
+    const build = (rowF, g) => {
+    const scores = [], regs = [];
     const E = (key, x, y, w, fs, o) => regs.push(Object.assign({ key, x, y, w, fs, align: 'left' }, o || {}));
     let s = '', y = MT + 4;
     // 제목 (자간 넓게)
@@ -206,7 +209,8 @@
     s += T(ML + CW, y + 14, P.composer, 15, { anchor: 'end' });
     E('psalm.ref', ML - 2, y + 14, 420, 15, { hint: '부제 (예: 시편 98)' });
     E('psalm.composer', ML + CW + 2, y + 14, 160, 15, { align: 'right', hint: '작곡' });
-    y += 24;
+    y += 24 + g * 0.5;
+    let nRows = 0;
     if (P.image) {
       const b = imageBlock({ src: P.image, w: P.imageW, h: P.imageH }, ML, y); s += b.svg; y += b.h;
     } else {
@@ -216,10 +220,13 @@
       s += place(rf, ML, y, regs); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
       const rows = P.verses;
       if (rows.length) {
+        nRows = rows.length * 2;
         const Tn = M.psalmTones(P.key, P.modulate);
-        const A = withRegions(op => M.renderChant(Tn.A, rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells, path: `psalm.verses.${i}.a`, autoKind: 'pa' })), op), { width: CW, sp: 8, fs: 14, recFs: 14, numbers: P.numbers, cadScale: 0.8, gapF: 0.3 });
-        const B = withRegions(op => M.renderChant(Tn.B, rows.map((v, i) => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells, path: `psalm.verses.${i}.b`, autoKind: 'pb' })), op), { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3 });
-        y += 8; s += place(A, ML, y, regs); y += A.height; s += place(B, ML, y, regs); y += B.height;
+        const co = { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3, rowF };
+        const A = withRegions(op => M.renderChant(Tn.A, rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells, path: `psalm.verses.${i}.a`, autoKind: 'pa' })), op), Object.assign({ numbers: P.numbers }, co));
+        const B = withRegions(op => M.renderChant(Tn.B, rows.map((v, i) => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells, path: `psalm.verses.${i}.b`, autoKind: 'pb' })), op), co);
+        y += 8 + g; s += place(A, ML, y, regs); y += A.height;
+        y += g * 0.7; s += place(B, ML, y, regs); y += B.height;
         regs.push({ key: '__addVerse', x: ML + CW - 90, y: y - 4, w: 90, fs: 12, button: '+ 절 추가' });
         scores.push({ name: '화답송-시편', parts: [A, B] });
         if (P.modulate) {
@@ -227,12 +234,26 @@
           const last = rows.length - 1;
           const fr = withRegions(op => M.renderRefrain(op), { cells: Array(48).fill(''), key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 14, withTime: false, endBar: 'final',
             prefix: { key: P.key, lyric: rows[last].b.cells[6], editKey: `psalm.verses.${last}.b.cells.6` } });
-          y += 2; s += place(fr, ML, y, regs); y += fr.height;
+          y += 2 + g; s += place(fr, ML, y, regs); y += fr.height;
           scores.push({ name: '화답송-마지막후렴', parts: [fr] });
         }
       }
     }
-    return { svg: wrapPage(s), overflow: y > PH - MT + 1, scores, regions: regs };
+    return { s, y, scores, regs, nRows };
+    };
+    let res = build(1, 0);
+    const limit = PH - MT - 10;
+    const spare = limit - res.y;
+    if (spare > 20 && !P.image) {
+      const rowUnit = 14 * 1.85;
+      // 남는 공간의 절반은 가사 줄 간격(최대 1.6배), 나머지는 단 사이 (단 사이 최대 70px)
+      const rowF = res.nRows ? Math.min(1.6, 1 + (spare * 0.5) / (res.nRows * rowUnit)) : 1;
+      const usedRows = res.nRows * rowUnit * (rowF - 1);
+      const g = Math.min(70, Math.max(0, (spare - usedRows) / 3.2));
+      res = build(rowF, g);
+      if (res.y > limit) res = build(1, 0);
+    }
+    return { svg: wrapPage(res.s), overflow: res.y > PH - MT + 1, scores: res.scores, regions: res.regs };
   }
 
   /* 악보 조각들을 하나의 SVG로 */
