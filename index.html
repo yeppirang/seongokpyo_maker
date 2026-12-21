@@ -10,7 +10,8 @@
 <body data-tab="edit">
 <header class="topbar">
   <div class="brand">선곡표 만들기</div>
-  <nav class="tabs"><button data-tab="edit" class="on">편집</button><button data-tab="preview">미리보기</button></nav>
+  <label class="tb">날짜 <input id="tb-date" type="date"></label>
+  <label class="tb">전례색 <select id="tb-color"><option>백</option><option>녹</option><option>자</option><option>홍</option><option>장미</option><option value="">없음</option></select></label>
   <div class="actions">
     <button id="btn-pdf" class="primary" title="1쪽+화답송 2쪽짜리 PDF 바로 저장">PDF 저장</button>
     <button id="btn-png1">1쪽 PNG</button>
@@ -22,12 +23,14 @@
     <label class="btn">불러오기<input id="file-json" type="file" accept=".json,application/json" hidden></label>
     <button id="btn-new">새로 만들기</button>
     <button id="btn-example">예시</button>
+    <button id="btn-panel" title="조성·절 추가·시편 붙여넣기 등 설정">설정 패널</button>
   </div>
 </header>
 <main class="layout">
   <aside id="editor" class="editor"></aside>
   <section id="preview" class="preview">
     <div id="status" class="status"></div>
+    <div class="howto">페이지 위 글자나 음표 아래 칸을 눌러 바로 입력하세요. 스페이스 = 다음 칸, Enter/Tab = 다음 항목. 낭송 칸에 한 줄 전체를 쓰고 나가면 음표 칸에 자동으로 나눠져요.</div>
     <div id="pages"></div>
   </section>
 </main>

@@ -189,7 +189,12 @@
   function getPath(p) { return p.split('.').reduce((o, k) => o == null ? o : o[k], S); }
   function setPath(p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; }
   let renderTimer = null;
-  function changed() { save(); clearTimeout(renderTimer); renderTimer = setTimeout(renderPages, 120); }
+  function changed() {
+    save(); clearTimeout(renderTimer); renderTimer = setTimeout(renderPages, 120);
+    const td = document.getElementById('tb-date'), tc = document.getElementById('tb-color');
+    if (td && td !== document.activeElement) td.value = S.date || '';
+    if (tc && tc !== document.activeElement) tc.value = S.color || '';
+  }
 
   function fmtDate(d) {
     if (!d) return { full: '', short: '' };
@@ -478,21 +483,138 @@
     changed();
   }
 
-  /* ================= 페이지 렌더링 ================= */
+  /* ================= 페이지 렌더링 + 페이지 위 직접 입력 ================= */
   let built = { p1: null, p2: null };
+  let regionsAll = [];
+  let panelDirty = false;
+  function ensurePages() {
+    if ($('#page1')) return;
+    $('#pages').innerHTML = ['page1', 'page2'].map(id => `<div class="page" id="${id}"><div class="svgbox"></div><div class="edit-layer"></div></div>`).join('');
+  }
   function renderPages() {
     let p1, p2;
     try { p1 = Page.page1(S); p2 = Page.page2(S); }
     catch (e) { console.error(e); setStatus('⚠ 그리기 오류: ' + e.message); return; }
     built = { p1, p2 };
-    $('#pages').innerHTML = `<div class="page" id="page1">${p1.svg}</div><div class="page" id="page2">${p2.svg}</div>`;
+    ensurePages();
+    $('#page1 .svgbox').innerHTML = p1.svg;
+    $('#page2 .svgbox').innerHTML = p2.svg;
+    regionsAll = p1.regions.concat(p2.regions);
+    syncLayer($('#page1 .edit-layer'), p1.regions);
+    syncLayer($('#page2 .edit-layer'), p2.regions);
     const warn = [];
-    if (p1.overflow) warn.push('1쪽 내용이 A4 한 장을 넘어요 (복음 글자 크기를 줄여 보세요)');
+    if (p1.overflow) warn.push('1쪽 내용이 A4 한 장을 넘어요 (복음이 아주 길어요)');
     if (p2.overflow) warn.push('화답송 쪽이 A4 한 장을 넘어요');
     $('#page1').classList.toggle('overflow', p1.overflow);
     $('#page2').classList.toggle('overflow', p2.overflow);
     setStatus(warn.length ? '⚠ ' + warn.join(' · ') : '');
     fitPreview();
+  }
+
+  function geom(el) {
+    const r = el._r;
+    let w = r.w;
+    if (el === document.activeElement && r.cell) w = Math.max(w, r.fs * 2.4);
+    const left = r.align === 'center' ? r.x - w / 2 : r.align === 'right' ? r.x - w : r.x;
+    const h = r.multi ? r.h : Math.round(r.fs * 1.45);
+    const top = r.multi ? r.y - r.fs * 1.12 : r.y - r.fs * 1.08;
+    Object.assign(el.style, { left: left + 'px', top: top + 'px', width: w + 'px', height: h + 'px' });
+  }
+  function syncLayer(layer, regions) {
+    const old = new Map([...layer.children].map(el => [el.dataset.key, el]));
+    regions.forEach(r => {
+      let el = old.get(r.key);
+      const tag = r.button ? 'BUTTON' : r.multi ? 'TEXTAREA' : 'INPUT';
+      if (el && el.tagName !== tag && el !== document.activeElement) { el.remove(); el = null; }
+      old.delete(r.key);
+      if (!el) {
+        el = document.createElement(tag.toLowerCase());
+        el.dataset.key = r.key;
+        if (r.button) { el.type = 'button'; el.textContent = r.button; el.className = 'ed-btn'; }
+        else { el.className = 'ed'; el.spellcheck = false; el.autocomplete = 'off'; bindEd(el); }
+        layer.append(el);
+      }
+      el._r = r;
+      if (r.button) { Object.assign(el.style, { left: r.x + 'px', top: (r.y - 2) + 'px' }); return; }
+      el.classList.toggle('ecell', !!r.cell); el.classList.toggle('equiet', !!r.quiet);
+      el.placeholder = r.hint || '';
+      Object.assign(el.style, { fontSize: r.fs + 'px', fontWeight: r.bold ? 'bold' : 'normal', textAlign: r.align === 'center' ? 'center' : r.align === 'right' ? 'right' : 'left', lineHeight: r.multi ? (r.lh || r.fs * 1.6) + 'px' : Math.round(r.fs * 1.45) + 'px' });
+      geom(el);
+      if (el !== document.activeElement) { const v = getPath(r.key); el.value = v == null ? '' : v; }
+    });
+    old.forEach(el => { if (el !== document.activeElement) el.remove(); });
+  }
+  const navList = () => regionsAll.filter(r => !r.button);
+  function focusKey(key) {
+    const el = document.querySelector(`.edit-layer [data-key="${CSS.escape(key)}"]`);
+    if (el) { el.focus(); if (el.select) el.select(); }
+  }
+  function neighbor(r, dir, sameGroup) {
+    const L = sameGroup ? navList().filter(x => x.group === r.group) : navList();
+    const i = L.findIndex(x => x.key === r.key);
+    return L[i + dir];
+  }
+  function bindEd(el) {
+    el.addEventListener('focus', () => { geom(el); });
+    el.addEventListener('input', () => {
+      const r = el._r; let v = el.value;
+      if (r.cell && /\s/.test(v)) {
+        // 띄어쓰기 = 다음 칸 (여러 음절을 한 번에 붙여넣어도 칸마다 나눔)
+        const toks = v.split(/\s+/); if (toks[toks.length - 1] === '') toks.pop();
+        const G = navList().filter(x => x.group === r.group);
+        let i = G.findIndex(x => x.key === r.key);
+        if (!toks.length) { el.value = ''; setPath(r.key, ''); }
+        toks.forEach((t, j) => {
+          if (i + j >= G.length) return;
+          const val = (t === '_' || t === '.') ? '' : t;
+          setPath(G[i + j].key, val);
+          if (j === 0) el.value = val;
+        });
+        const nx = G[Math.min(G.length - 1, i + Math.max(1, toks.length))];
+        panelDirty = true; changed();
+        if (nx) setTimeout(() => focusKey(nx.key), 0);
+        return;
+      }
+      setPath(r.key, r.cell ? v.trim() : v);
+      panelDirty = true; changed();
+    });
+    el.addEventListener('keydown', e => {
+      if (e.isComposing) return;
+      const r = el._r;
+      const go = n => { if (n) { e.preventDefault(); focusKey(n.key); } };
+      if (e.key === 'Tab') go(neighbor(r, e.shiftKey ? -1 : 1, false));
+      else if (e.key === 'Enter' && !(r.multi && !e.ctrlKey && !e.metaKey)) go(neighbor(r, 1, false));
+      else if (e.key === 'Escape') el.blur();
+      else if (r.cell && e.key === 'Backspace' && el.value === '') go(neighbor(r, -1, true));
+      else if (r.cell && e.key === 'ArrowLeft' && el.selectionStart === 0) go(neighbor(r, -1, true));
+      else if (r.cell && e.key === 'ArrowRight' && el.selectionStart === el.value.length) go(neighbor(r, 1, true));
+    });
+    el.addEventListener('blur', () => {
+      const r = el._r;
+      if (r && r.auto) autoIfEmpty(r.auto, r.autoKind);
+      setTimeout(() => {
+        if (!document.activeElement || !document.activeElement.classList.contains('ed')) {
+          if (panelDirty && document.body.classList.contains('panel-open') && !$('#editor').contains(document.activeElement)) { buildEditor(); panelDirty = false; }
+        }
+        renderPages();
+      }, 0);
+    });
+  }
+  // 낭송 칸에 문장 전체를 쓰고 나가면, 음표 칸이 비어 있을 때 자동으로 나눔
+  function autoIfEmpty(path, kind) {
+    const o = getPath(path);
+    if (!o || o.cells.some(c => c) || o.lead) return;
+    const full = [o.rec, o.rec2].filter(Boolean).join(' ').trim();
+    if (!full) return;
+    let r;
+    if (kind === 'pa') r = autoPsalmA(full);
+    else if (kind === 'pb') r = autoPsalmB(full);
+    else if (kind === 'al0') r = autoAlleluia(full, 0);
+    else if (kind === 'al1') r = autoAlleluia(full, 1);
+    else return;
+    o.rec = r.rec; o.lead = r.lead || ''; o.cells = cleanCells(r.cells);
+    if (kind === 'pa') o.rec2 = r.rec2 || '';
+    panelDirty = true; changed();
   }
 
   function fitPreview() {
@@ -549,6 +671,22 @@
     $('#btn-example').addEventListener('click', () => { if (confirm('지금 내용을 지우고 예시(2026.12.25)를 불러올까요?')) { S = makeExample(); buildEditor(); renderPages(); save(); } });
     $('#btn-new').addEventListener('click', () => { if (confirm('새 선곡표를 시작할까요? (후렴·복음환호송 선율 설정은 유지돼요)')) { const keep = { psalm: S.psalm, alleluia: S.alleluia, title: S.title, choir: S.choir, choirSub: S.choirSub }; S = blankState(); S.title = keep.title; S.choir = keep.choir; S.choirSub = keep.choirSub; S.psalm.key = keep.psalm.key; S.psalm.composer = keep.psalm.composer; S.alleluia.key = keep.alleluia.key; buildEditor(); renderPages(); save(); } });
     $('#btn-scores').addEventListener('click', e => busy(e.currentTarget, exportScores));
+    $('#pages').addEventListener('click', e => {
+      const b = e.target.closest('.ed-btn');
+      if (b && b.dataset.key === '__addVerse') { S.psalm.verses.push(newVerse()); buildEditor(); changed(); renderPages(); }
+    });
+    $('#btn-panel').addEventListener('click', () => {
+      const open = !document.body.classList.contains('panel-open');
+      document.body.classList.toggle('panel-open', open);
+      if (open && panelDirty) { buildEditor(); panelDirty = false; }
+      try { localStorage.setItem(STORE_KEY + '-panel', open ? '1' : '0'); } catch (e) {}
+      fitPreview();
+    });
+    try { if (localStorage.getItem(STORE_KEY + '-panel') === '1') document.body.classList.add('panel-open'); } catch (e) {}
+    const td = $('#tb-date'), tc = $('#tb-color');
+    td.value = S.date || ''; tc.value = S.color || '';
+    td.addEventListener('change', () => { S.date = td.value; buildEditor(); changed(); });
+    tc.addEventListener('change', () => { S.color = tc.value; buildEditor(); changed(); });
     document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
       document.body.dataset.tab = b.dataset.tab;
       document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));

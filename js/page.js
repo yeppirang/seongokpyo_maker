@@ -65,7 +65,12 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}" height="${PH}" viewBox="0 0 ${PW} ${PH}" font-family='${FONT}'>` +
       `<rect width="${PW}" height="${PH}" fill="#fff"/>${inner}</svg>`;
   }
-  function place(score, x, y) { return `<g transform="translate(${r2(x)},${r2(y)})">${score.body}</g>`; }
+  function place(score, x, y, regs) {
+    if (regs && score.regions) score.regions.forEach(r => regs.push(Object.assign({}, r, { x: r.x + x, y: r.y + y })));
+    return `<g transform="translate(${r2(x)},${r2(y)})">${score.body}</g>`;
+  }
+  // 렌더러 호출 + 편집 칸 모으기
+  function withRegions(fn, opt) { const c = []; const sc = fn(Object.assign({}, opt, { collect: c })); sc.regions = c; return sc; }
   function imageBlock(img, x, y) {
     const h = img.w && img.h ? CW * img.h / img.w : 200;
     return { svg: `<image href="${img.src}" x="${x}" y="${r2(y)}" width="${CW}" height="${r2(h)}" preserveAspectRatio="xMidYMid meet"/>`, h };
@@ -87,13 +92,17 @@
     else {
       const Tn = M.alleluiaTones(S.alleluia.key);
       const o = { width: CW, sp: 7.5, fs: 14, recFs: 13, cadScale: 1.6, gapF: 0.3 };
-      const a = M.renderChant(Tn.A, [S.alleluia.lines[0]], o);
-      const b = M.renderChant(Tn.B, [S.alleluia.lines[1]], o);
+      const L = S.alleluia.lines;
+      const a = withRegions(op => M.renderChant(Tn.A, [Object.assign({ path: 'alleluia.lines.0', autoKind: 'al0' }, L[0])], op), o);
+      const b = withRegions(op => M.renderChant(Tn.B, [Object.assign({ path: 'alleluia.lines.1', autoKind: 'al1' }, L[1])], op), o);
       alleluia = { list: [a, b] };
       scores.push({ name: '복음환호송', parts: [a, b] });
     }
+    let regs;
     const build = gs => {
       let s = '', y = MT;
+      regs = [];
+      const E = (key, x, y, w, fs, o) => regs.push(Object.assign({ key, x, y, w, fs, align: 'left' }, o || {}));
       const d = fmtDate(S.date);
       const head = [d.full, S.feast].filter(Boolean).join('/') + (S.color ? `(${S.color})` : '');
       // 머리글
@@ -101,9 +110,14 @@
       s += `<rect x="${ML + 1}" y="${y + 1}" width="${CW - 2}" height="${HH - 2}" fill="none" stroke="#000" stroke-width="2"/>`;
       s += `<line x1="${rx}" y1="${y}" x2="${rx}" y2="${y + HH}" stroke="#000" stroke-width="2"/>`;
       s += T(ML + 11, y + 32, S.title, fitSize(S.title, 27, CW - RW - 22, 'bold'), { bold: true });
-      s += T(ML + 11, y + 64, head, fitSize(head, 23, CW - RW - 22));
+      const hs = fitSize(head, 23, CW - RW - 22);
+      s += T(ML + 11, y + 64, head, hs);
       s += T(rx + RW / 2, y + 52, S.choir, fitSize(S.choir, 23, RW - 10, 'bold'), { anchor: 'middle', bold: true });
       s += T(rx + RW / 2, y + 68, S.choirSub, fitSize(S.choirSub, 9, RW - 8), { anchor: 'middle' });
+      E('title', ML + 8, y + 32, CW - RW - 16, 27, { bold: true });
+      { const dx = tw(d.full ? d.full + '/' : '', hs); E('feast', ML + 11 + dx, y + 64, CW - RW - 22 - dx - (S.color ? tw(`(${S.color})`, hs) : 0), hs, { hint: '축일 이름' }); }
+      E('choir', rx + RW / 2, y + 52, RW - 8, 23, { align: 'center', bold: true });
+      E('choirSub', rx + RW / 2, y + 68, RW - 8, 9, { align: 'center' });
       y += HH + 8;
       // 성가 표
       const songRows = SONG_ROWS.filter(([k]) => k !== 'meditation' || (S.songs.meditation || '').trim());
@@ -121,37 +135,47 @@
       s += T(ML + LW / 2, y + 28, '전    례', 15, { anchor: 'middle', bold: true });
       s += T(vx + vw / 2, y + 16.5, d.short, 15, { anchor: 'middle' });
       s += T(vx + vw / 2, y + 38.5, S.liturgy, fitSize(S.liturgy, 14, vw - 12), { anchor: 'middle' });
+      E('liturgy', vx + vw / 2, y + 38.5, vw - 8, 14, { align: 'center' });
       songRows.forEach(([k, l], i) => {
         const by = ry + i * 24 + 17.5;
         s += T(ML + LW / 2, by, l, 15, { anchor: 'middle' });
         const v = S.songs[k] || '';
         s += T(vx + vw / 2, by, v, fitSize(v, 15, vw - 12, 'bold'), { anchor: 'middle', bold: true });
+        E('songs.' + k, vx + vw / 2, by, vw - 8, 15, { align: 'center', bold: true });
       });
       y += tableH + 10;
       // 독서
-      const rd = [['제1독서', S.reading1], ['제2독서', S.reading2]].filter(r => r[1]);
-      if (rd.length) {
-        rd.forEach((r, i) => { const x = ML + i * CW / 2; s += T(x, y + 14, r[0], 14, { bold: true }) + T(x, y + 34, r[1], 14); });
-        y += 46;
-      }
+      [['제1독서', 'reading1'], ['제2독서', 'reading2']].forEach(([lab, k], i) => {
+        const x = ML + i * CW / 2;
+        if (S[k] || i === 0) s += T(x, y + 14, lab, 14, { bold: true });
+        s += T(x, y + 34, S[k], 14);
+        E(k, x - 2, y + 34, CW / 2 - 20, 14, { hint: lab + ' (없으면 비움)' });
+      });
+      y += 46;
       // 복음환호송
       s += T(ML, y + 15, '† 복음환호송', 15, { bold: true }); y += 22;
       if (alleluia.image) { const b = imageBlock(alleluia.image, ML, y); s += b.svg; y += b.h; }
-      else alleluia.list.forEach(sc => { s += place(sc, ML, y); y += sc.height; });
+      else alleluia.list.forEach(sc => { s += place(sc, ML, y, regs); y += sc.height; });
       y += 6;
       // 복음
-      s += T(ML, y + 15, '† 복음' + (S.gospelRef ? ` (${S.gospelRef})` : ''), 15, { bold: true }); y += 24;
-      const lh = gs * 1.62;
+      s += T(ML, y + 15, '† 복음' + (S.gospelRef ? ` (${S.gospelRef})` : ''), 15, { bold: true });
+      E('gospelRef', ML + tw('† 복음 (', 15, 'bold'), y + 15, 200, 15, { bold: true, hint: '복음 출처' });
+      y += 24;
+      const lh = gs * (gs < 12 ? 1.5 : 1.62);
       const lines = wrap(S.gospel, gs, CW);
       s += paragraph(lines, ML, y + gs, gs, lh, CW, true);
-      y += lines.length * lh + 4;
-      if (S.gospelEnd) { s += T(ML, y + 18, S.gospelEnd, 14); y += 28; }
+      E('gospel', ML - 2, y + gs, CW + 4, gs, { multi: true, h: Math.max(lh * 2, lines.length * lh) + 4, lh, hint: '복음 본문 붙여넣기' });
+      y += Math.max(1, lines.length) * lh + 4;
+      s += T(ML, y + 18, S.gospelEnd, 14); E('gospelEnd', ML - 2, y + 18, 300, 14); y += 28;
       // 영성체송
-      if (S.commText || S.commRef) {
+      if (true) {
         y += 8;
-        s += T(ML, y + 15, '† 영성체송' + (S.commRef ? `(${S.commRef})` : ''), 15, { bold: true }); y += 22;
+        s += T(ML, y + 15, '† 영성체송' + (S.commRef ? `(${S.commRef})` : ''), 15, { bold: true });
+        E('commRef', ML + tw('† 영성체송(', 15, 'bold'), y + 15, 220, 15, { bold: true, hint: '영성체송 출처' });
+        y += 22;
         const cl = wrap('◎ ' + (S.commText || ''), 15, CW);
         s += paragraph(cl, ML, y + 15, 15, 23, CW, false);
+        E('commText', ML + tw('◎ ', 15), y + 15, CW - 20, 15, { multi: cl.length > 1, h: cl.length * 23 + 4, lh: 23 });
         y += cl.length * 23;
       }
       return { svg: s, bottom: y };
@@ -159,14 +183,15 @@
     let gs = S.gospelSize === 'auto' ? 14 : +S.gospelSize;
     let res = build(gs);
     if (S.gospelSize === 'auto') {
-      while (res.bottom > PH - MT && gs > 10.5) { gs -= 0.25; res = build(gs); }
+      while (res.bottom > PH - MT && gs > 9.5) { gs -= 0.25; res = build(gs); }
     }
-    return { svg: wrapPage(res.svg), overflow: res.bottom > PH - MT + 1, gospelSize: gs, scores };
+    return { svg: wrapPage(res.svg), overflow: res.bottom > PH - MT + 1, gospelSize: gs, scores, regions: regs };
   }
 
   /* ================= 2쪽 (화답송) ================= */
   function page2(S) {
-    const P = S.psalm, scores = [];
+    const P = S.psalm, scores = [], regs = [];
+    const E = (key, x, y, w, fs, o) => regs.push(Object.assign({ key, x, y, w, fs, align: 'left' }, o || {}));
     let s = '', y = MT + 4;
     // 제목 (자간 넓게)
     const title = P.title || '';
@@ -175,21 +200,26 @@
     const totalW = chars.reduce((a, c) => a + tw(c, ts), 0) + gap * Math.max(0, chars.length - 1);
     let cx = ML + CW / 2 - totalW / 2;
     chars.forEach(c => { s += T(cx, y + 30, c, ts); cx += tw(c, ts) + gap; });
+    E('psalm.title', ML + CW / 2, y + 30, 240, ts, { align: 'center' });
     y += 44;
     s += T(ML, y + 14, P.ref, 15);
     s += T(ML + CW, y + 14, P.composer, 15, { anchor: 'end' });
+    E('psalm.ref', ML - 2, y + 14, 420, 15, { hint: '부제 (예: 시편 98)' });
+    E('psalm.composer', ML + CW + 2, y + 14, 160, 15, { align: 'right', hint: '작곡' });
     y += 24;
     if (P.image) {
       const b = imageBlock({ src: P.image, w: P.imageW, h: P.imageH }, ML, y); s += b.svg; y += b.h;
     } else {
-      const rf = M.renderRefrain({ cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single' });
-      s += place(rf, ML, y); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
+      const hints = M.REFRAIN.deg.map(d => M.SOLFA[d]);
+      const rf = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single', keyPrefix: 'psalm.refrain.', hints });
+      s += place(rf, ML, y, regs); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
       const rows = P.verses;
       if (rows.length) {
         const Tn = M.psalmTones(P.key, P.modulate);
-        const A = M.renderChant(Tn.A, rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells })), { width: CW, sp: 8, fs: 14, recFs: 14, numbers: P.numbers, cadScale: 0.8, gapF: 0.3 });
-        const B = M.renderChant(Tn.B, rows.map(v => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells })), { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3 });
-        y += 8; s += place(A, ML, y); y += A.height; s += place(B, ML, y); y += B.height;
+        const A = withRegions(op => M.renderChant(Tn.A, rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells, path: `psalm.verses.${i}.a`, autoKind: 'pa' })), op), { width: CW, sp: 8, fs: 14, recFs: 14, numbers: P.numbers, cadScale: 0.8, gapF: 0.3 });
+        const B = withRegions(op => M.renderChant(Tn.B, rows.map((v, i) => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells, path: `psalm.verses.${i}.b`, autoKind: 'pb' })), op), { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3 });
+        y += 8; s += place(A, ML, y, regs); y += A.height; s += place(B, ML, y, regs); y += B.height;
+        regs.push({ key: '__addVerse', x: ML + CW - 90, y: y - 4, w: 90, fs: 12, button: '+ 절 추가' });
         scores.push({ name: '화답송-시편', parts: [A, B] });
         if (P.modulate && P.finalRefrain) {
           // 원본 그대로: 반음 올린 후렴 선율만 (가사 없음)
@@ -199,7 +229,7 @@
         }
       }
     }
-    return { svg: wrapPage(s), overflow: y > PH - MT + 1, scores };
+    return { svg: wrapPage(s), overflow: y > PH - MT + 1, scores, regions: regs };
   }
 
   /* 악보 조각들을 하나의 SVG로 */

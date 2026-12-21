@@ -394,6 +394,23 @@
       // 가사
       const ly = top + 4 * sp + 3.0 * sp + fs * 0.8;
       placed.forEach(n => { if (n.lyric) P.text(n.lyric, n.x + n.hw / 2, ly, fs, 'middle'); });
+      // 편집 칸 위치 (8분음표 칸마다, 음표 사이를 시간 비율로 나눔)
+      if (opt.collect && opt.keyPrefix != null) {
+        const sysT0 = meas[0] * 12, sysT1 = (meas[meas.length - 1] + 1) * 12;
+        const anchors = placed.map(n => ({ t: n.t, x: n.x + n.hw / 2 })).concat([{ t: sysT1, x: xEnd - 0.6 * sp }]);
+        const xs = [];
+        for (const m of meas) for (let j = 0; j < 6; j++) {
+          const k = m * 6 + j, ts = slotTime(k);
+          let a = anchors[0], b = anchors[anchors.length - 1];
+          for (let q = 0; q + 1 < anchors.length; q++) if (anchors[q].t <= ts && anchors[q + 1].t > ts) { a = anchors[q]; b = anchors[q + 1]; break; }
+          xs.push({ k, x: a.x + (ts - a.t) / Math.max(1, b.t - a.t) * (b.x - a.x) });
+        }
+        xs.forEach((o, i) => {
+          const prev = i > 0 ? xs[i - 1].x : o.x - 8, next = i + 1 < xs.length ? xs[i + 1].x : o.x + 8;
+          const w = Math.max(10, Math.min(o.x - prev, next - o.x));
+          opt.collect.push({ key: opt.keyPrefix + o.k, x: o.x, y: ly, w, fs, align: 'center', cell: true, group: opt.keyPrefix, hint: opt.hints ? opt.hints[o.k] : '' });
+        });
+      }
       y0 += sysH;
     });
     const H = y0;
@@ -554,6 +571,20 @@
       if (leadIdx >= 0 && leadOf(ri)) {
         const n = placed[leadIdx], t = lyricOf(n, ri);
         P.text(leadOf(ri), n.x + n.hw / 2 - textW(t, fs) / 2 - fs * 0.12, ly, fs, 'end');
+      }
+      if (opt.collect && r.path) {
+        const C = opt.collect, grp = r.path;
+        recites.forEach((_, k) => C.push({ key: r.path + (k === 0 ? '.rec' : '.rec' + (k + 1)), x: colX[k] - 0.15 * sp, y: ly, w: colW[k] - 0.2 * sp, fs: size, align: 'left', auto: r.path, autoKind: r.autoKind }));
+        const vis = placed.map((n, i) => ({ n, i })).filter(({ n }) => n.cell != null && !(n.onlyLastRow && ri !== lastRow) && !(n.notLastRow && ri === lastRow && rows.length > 1));
+        vis.forEach(({ n, i }, vi) => {
+          if (i === leadIdx) {
+            const t = lyricOf(n, ri), right = n.x + n.hw / 2 - Math.max(textW(t, fs), fs) / 2 - fs * 0.1;
+            C.push({ key: r.path + '.lead', x: right, y: ly, w: Math.max(fs * 2.2, textW(leadOf(ri), fs) + 6), fs, align: 'right', cell: true, group: grp, hint: '이어짐', quiet: true });
+          }
+          const nb = vis[vi + 1] ? vis[vi + 1].n.x : n.x + 2.5 * sp, pb = vi > 0 ? vis[vi - 1].n.x : n.x - 2.5 * sp;
+          if (n.leftText) C.push({ key: r.path + '.cells.' + n.cell, x: n.x - 0.1 * sp, y: ly, w: Math.max(fs * 2, nb - n.x - 0.4 * sp), fs: size, align: 'left', cell: true, group: grp });
+          else C.push({ key: r.path + '.cells.' + n.cell, x: n.x + n.hw / 2, y: ly, w: Math.max(fs * 1.1, Math.min(n.x - pb, nb - n.x) - 2), fs, align: 'center', cell: true, group: grp });
+        });
       }
       ly += rowPitch + (nl - 1) * lineH;
     });
