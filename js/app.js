@@ -1,0 +1,570 @@
+(function () {
+  'use strict';
+  const M = window.Music;
+  const STORE_KEY = 'seongga-seongokpyo-v1';
+  const CONTENT_W = 718;     // A4 본문 폭(px, 96dpi 기준)
+  const PAGE_H = 1123;
+
+  /* ================= 기본값 (2026.12.25 예시) ================= */
+  const EXAMPLE = {
+    title: '청년미사 성가 선곡표',
+    choir: '평화의 빛',
+    choirSub: '등촌1동 성당 청년 성가대',
+    date: '2026-12-25',
+    feast: '주님 성탄 대축일',
+    color: '백',
+    liturgy: '주님 성탄 대축일',
+    songs: {
+      entrance: '작은등불 138 글로리아 높으신 이의 탄생',
+      offertory: '작은등불 206 로고스 찬가',
+      communion: '작은등불 435 천사의 찬송',
+      meditation: '이 밤에',
+      recessional: '작은등불 140 기쁘다 구주 오셨네'
+    },
+    reading1: '이사야 52,7-10',
+    reading2: '히브리서 1,1-6',
+    alleluia: {
+      key: 'F', image: '',
+      lines: [
+        { rec: '거룩한 날이 우리에게 밝았네. 민족들아, 어서 와 주님을', lead: '경배', cells: ['하', '-', '여', '라'] },
+        { rec: '오늘 큰 빛이 땅', cells: ['위', '에', '내', '린', '다'] }
+      ]
+    },
+    gospelRef: '요한 1,1-18',
+    gospel: '1 한처음에 말씀이 계셨다. 말씀은 하느님과 함께 계셨는데 말씀은 하느님이셨다. 2 그분께서는 한처음에 하느님과 함께 계셨다. 3 모든 것이 그분을 통하여 생겨났고 그분 없이 생겨난 것은 하나도 없다. 4 그분 안에 생명이 있었으니 그 생명은 사람들의 빛이었다. 5 그 빛이 어둠 속에서 비치고 있지만 어둠은 그를 깨닫지 못하였다. 6 하느님께서 보내신 사람이 있었는데 그의 이름은 요한이었다. 7 그는 증언하러 왔다. 빛을 증언하여 자기를 통해 모든 사람이 믿게 하려는 것이었다. 8 그 사람은 빛이 아니었다. 빛을 증언하러 왔을 따름이다. 9 모든 사람을 비추는 참빛이 세상에 왔다. 10 그분께서 세상에 계셨고 세상이 그분을 통하여 생겨났지만 세상은 그분을 알아보지 못하였다. 11 그분께서 당신 땅에 오셨지만 그분의 백성은 그분을 맞아들이지 않았다. 12 그분께서는 당신을 받아들이는 이들, 당신의 이름을 믿는 모든 이에게 하느님의 자녀가 되는 권한을 주셨다. 13 이들은 혈통이나 육욕이나 남자의 욕망에서 난 것이 아니라 하느님에게서 난 사람들이다. 14 말씀이 사람이 되시어 우리 가운데 사셨다. 우리는 그분의 영광을 보았다. 은총과 진리가 충만하신 아버지의 외아드님으로서 지니신 영광을 보았다. 15 요한은 그분을 증언하여 외쳤다. “그분은 내가 이렇게 말한 분이시다. ‘내 뒤에 오시는 분은 내가 나기 전부터 계셨기에 나보다 앞서신 분이시다.’” 16 그분의 충만함에서 우리 모두 은총에 은총을 받았다. 17 율법은 모세를 통하여 주어졌지만 은총과 진리는 예수 그리스도를 통하여 왔다. 18 아무도 하느님을 본 적이 없다. 아버지와 가장 가까우신 외아드님, 하느님이신 그분께서 알려 주셨다.',
+    gospelEnd: '주님의 말씀입니다.',
+    gospelSize: 'auto',
+    commRef: '시편 98(97),3',
+    commText: '우리 하느님의 구원을, 온 세상 땅끝마다 모두 보았네.',
+    psalm: {
+      title: '화답송', composer: '성기영', ref: '', image: '',
+      key: 'A', modulate: true, finalRefrain: true, numbers: true,
+      refrain: ['우', '', '리', '', '', '',
+        '하', '느', '님', '-', '의', '',
+        '구', '', '원', '', '을', '',
+        '온', '세', '상', '', '', '',
+        '땅', '끝', '마', '', '다', '',
+        '모', '', '-', '', '두', '',
+        '보', '', '', '', '았', '',
+        '네', '', '', '', '', ''],
+      verses: [] // 아래에서 자동 나누기로 채움
+    }
+  };
+  const EXAMPLE_PSALM_TEXT = [
+    ['주님께 노래하여라, 새로운 노래. 그분이 기적들을 일으키셨네.', '그분의 오른손이, 거룩한 그 팔이 승리를 가져오셨네.'],
+    ['주님은 당신 구원을 알리셨네. 민족들의 눈앞에 당신 정의를 드러내셨네.', '이스라엘 집안을 위하여 당신 자애와 진실을 기억하셨네.'],
+    ['우리 하느님의 구원을 온 세상 땅끝마다 모두 보았네. 주님께 환성 올려라, 온 세상아.', '즐거워하며 환호하여라, 찬미 노래 불러라.'],
+    ['비파 타며 주님께 찬미 노래 불러라. 비파에 가락 맞춰 노래 불러라.', '쇠 나팔 뿔 나팔 소리에 맞춰, 임금이신 주님 앞에서 환성 올려라.']
+  ];
+
+  const SONG_ROWS = [['entrance', '입    당'], ['offertory', '봉    헌'], ['communion', '영 성 체'], ['meditation', '묵 상 곡'], ['recessional', '파    견']];
+
+  /* ================= 자동 나누기 ================= */
+  const isLetter = ch => /[\p{L}\p{N}]/u.test(ch);
+  function wordSylls(w) {
+    const out = []; let pre = '';
+    for (const ch of w) {
+      if (isLetter(ch)) { out.push(pre + ch); pre = ''; }
+      else if (out.length) out[out.length - 1] += ch;
+      else pre += ch;
+    }
+    if (pre && out.length) out[0] = pre + out[0];
+    return out;
+  }
+  // 뒤에서부터 n음절을 떼어 낸다. 음절이 n-1개면 melismaPos 위치에 '-'
+  function splitTail(text, n, melismaPos) {
+    const words = text.trim().split(/\s+/).filter(Boolean);
+    const ws = words.map(wordSylls);
+    let i = ws.length, take = [];
+    while (i > 0 && take.length < n - 1) { i--; take = ws[i].concat(take); }
+    if (take.length === n - 1 && i > 0 && ws[i - 1].length === 1) { i--; take = ws[i].concat(take); }
+    const recWords = words.slice(0, i);
+    let cells, lead = '';
+    if (take.length === n - 1 && melismaPos != null) { cells = take.slice(); cells.splice(melismaPos, 0, '-'); }
+    else if (take.length >= n) {
+      // 단어 중간에서 잘리면 앞부분은 '이어짐'(lead)으로 — 악보에서 첫 음절 바로 앞에 붙여 씀
+      lead = take.slice(0, take.length - n).join('');
+      cells = take.slice(-n);
+    } else { cells = take.slice(); while (cells.length < n) cells.push(''); }
+    return { rec: recWords.join(' '), lead, cells };
+  }
+  function stripEnd(s) { return s.replace(/[.,;:!?。]+$/u, ''); }
+  // 낭송 부분을 두 마디로: 마지막 문장부호 뒤에서, 없으면 가운데 띄어쓰기에서
+  function splitRec(rec) {
+    rec = rec.trim();
+    let cut = -1;
+    const re = /[.,;:!?]\s+/g; let m;
+    while ((m = re.exec(rec))) cut = m.index + 1;
+    if (cut < 0) {
+      const sp = [...rec.matchAll(/\s+/g)].map(x => x.index);
+      if (!sp.length) return [rec, ''];
+      cut = sp.reduce((b, i) => Math.abs(i - rec.length / 2) < Math.abs(b - rec.length / 2) ? i : b, sp[0]);
+    }
+    return [rec.slice(0, cut).trim(), rec.slice(cut).trim()];
+  }
+  function autoPsalmA(text) {
+    const r = splitTail(text, 4, 1);
+    const [a, b] = splitRec(r.rec);
+    return { rec: a, rec2: b, lead: r.lead, cells: r.cells };
+  }
+  function autoPsalmB(text) {
+    const r = splitTail(text, 6, 3);
+    const words = r.rec.split(/\s+/).filter(Boolean);
+    const ferm = words.pop() || '';
+    return { rec: words.join(' '), lead: r.lead, cells: [ferm].concat(r.cells) };
+  }
+  function autoAlleluia(text, which) {
+    const t = text.trim();
+    const m = t.match(/^(.*?)(\s*)하여라([.!]?)$/u);
+    if (m) {
+      const end = '라' + (m[3] || '');
+      let rec = m[1], lead = '';
+      if (!m[2] && rec) { const ws = rec.split(/\s+/); lead = ws.pop(); rec = ws.join(' '); }
+      return which === 0 ? { rec, lead, cells: ['하', '-', '여', end] } : { rec, lead, cells: ['하', '-', '여', '', end] };
+    }
+    return which === 0 ? splitTail(t, 4, 1) : splitTail(t, 5, null);
+  }
+  function cleanCells(cells) { return cells.map(c => stripEnd(c) || c); }
+
+  /* ================= 상태 ================= */
+  function makeExample() {
+    const s = JSON.parse(JSON.stringify(EXAMPLE));
+    s.psalm.verses = EXAMPLE_PSALM_TEXT.map(([a, b]) => ({ a: tidy(autoPsalmA(a)), b: tidy(autoPsalmB(b)) }));
+    return s;
+  }
+  function tidy(p) { const o = { rec: p.rec, lead: p.lead || '', cells: cleanCells(p.cells) }; if (p.rec2 != null) o.rec2 = p.rec2; return o; }
+  function blankState() {
+    const s = makeExample();
+    s.date = ''; s.feast = ''; s.liturgy = '';
+    Object.keys(s.songs).forEach(k => { s.songs[k] = ''; });
+    s.reading1 = s.reading2 = s.gospelRef = s.gospel = s.commRef = s.commText = '';
+    s.alleluia.lines = [{ rec: '', cells: ['', '', '', ''] }, { rec: '', cells: ['', '', '', '', ''] }];
+    s.psalm.refrain = Array(48).fill('');
+    s.psalm.verses = [newVerse(), newVerse(), newVerse()];
+    return s;
+  }
+  function newVerse() { return { a: { rec: '', rec2: '', cells: ['', '', '', ''] }, b: { rec: '', cells: ['', '', '', '', '', '', ''] } }; }
+
+  let S;
+  try { S = JSON.parse(localStorage.getItem(STORE_KEY)); } catch (e) { S = null; }
+  if (!S || !S.psalm) S = makeExample();
+  S = mergeDefaults(S);
+  function mergeDefaults(s) {
+    const d = makeExample();
+    const out = Object.assign({}, d, s);
+    out.songs = Object.assign({}, d.songs, s.songs || {});
+    out.alleluia = Object.assign({}, d.alleluia, s.alleluia || {});
+    out.psalm = Object.assign({}, d.psalm, s.psalm || {});
+    while (out.psalm.refrain.length < 48) out.psalm.refrain.push('');
+    (out.psalm.verses || []).forEach(v => {
+      ['a', 'b'].forEach(k => { if (v[k] && v[k].lead == null) v[k].lead = ''; });
+      if (v.a && v.a.rec2 == null) { const [x, y] = splitRec(v.a.rec || ''); v.a.rec = x; v.a.rec2 = y; }
+    });
+    return out;
+  }
+  let saveTimer = null;
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); setStatus('자동 저장됨'); }
+      catch (e) { setStatus('브라우저 저장 공간이 부족해요 (이미지가 크면 JSON으로 저장하세요)'); }
+    }, 400);
+  }
+  function setStatus(t) { const el = document.getElementById('status'); if (el) { el.textContent = t; } }
+
+  /* ================= 유틸 ================= */
+  const $ = (s, r) => (r || document).querySelector(s);
+  const h = (tag, attrs, ...kids) => {
+    const el = document.createElement(tag);
+    if (attrs) for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') el.className = v;
+      else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (v === true) el.setAttribute(k, '');
+      else if (v !== false && v != null) el.setAttribute(k, v);
+    }
+    kids.flat().forEach(k => { if (k != null) el.append(k.nodeType ? k : document.createTextNode(k)); });
+    return el;
+  };
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function getPath(p) { return p.split('.').reduce((o, k) => o == null ? o : o[k], S); }
+  function setPath(p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; }
+  let renderTimer = null;
+  function changed() { save(); clearTimeout(renderTimer); renderTimer = setTimeout(renderPages, 120); }
+
+  function fmtDate(d) {
+    if (!d) return { full: '', short: '' };
+    const [y, m, dd] = d.split('-').map(Number);
+    return { full: `${y}년 ${m}월 ${dd}일`, short: `${m}월 ${dd}일` };
+  }
+
+  /* ================= 편집기 ================= */
+  function bindInput(el, path, opts) {
+    const v = getPath(path);
+    if (el.type === 'checkbox') el.checked = !!v; else el.value = v == null ? '' : v;
+    el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', () => {
+      setPath(path, el.type === 'checkbox' ? el.checked : el.value);
+      if (opts && opts.after) opts.after();
+      changed();
+    });
+    return el;
+  }
+  function field(label, path, opts) {
+    opts = opts || {};
+    let inp;
+    if (opts.textarea) inp = h('textarea', { rows: opts.rows || 3, placeholder: opts.ph || '' });
+    else if (opts.select) { inp = h('select'); opts.select.forEach(([v, t]) => inp.append(h('option', { value: v }, t))); }
+    else inp = h('input', { type: opts.type || 'text', placeholder: opts.ph || '' });
+    bindInput(inp, path, opts);
+    return h('label', { class: 'fld' + (opts.cls ? ' ' + opts.cls : '') }, h('span', null, label), inp);
+  }
+
+  // 칸 입력 공통: 스페이스로 다음 칸, 붙여넣은 여러 토큰 분배
+  function wireCells(inputs, onChange) {
+    inputs.forEach((inp, i) => {
+      inp.addEventListener('input', () => {
+        const v = inp.value;
+        if (/\s/.test(v)) {
+          const toks = v.split(/\s+/);
+          const lastEmpty = toks[toks.length - 1] === '';
+          if (lastEmpty) toks.pop();
+          let j = i;
+          toks.forEach((t, k) => {
+            if (j >= inputs.length) return;
+            inputs[j].value = (t === '_' || t === '.' || t === '·') ? '' : t;
+            onChange(j, inputs[j].value);
+            if (k < toks.length - 1) j++;
+          });
+          const next = Math.min(inputs.length - 1, j + 1);
+          if (toks.length === 0) { inp.value = ''; onChange(i, ''); }
+          inputs[next].focus(); inputs[next].select();
+        } else onChange(i, v);
+      });
+      inp.addEventListener('keydown', e => {
+        if (e.isComposing) return;
+        if (e.key === 'Backspace' && inp.value === '' && i > 0) { e.preventDefault(); inputs[i - 1].focus(); inputs[i - 1].select(); }
+        else if (e.key === 'ArrowLeft' && inp.selectionStart === 0 && i > 0) { e.preventDefault(); inputs[i - 1].focus(); }
+        else if (e.key === 'ArrowRight' && inp.selectionStart === inp.value.length && i < inputs.length - 1) { e.preventDefault(); inputs[i + 1].focus(); }
+        else if (e.key === 'Enter') { e.preventDefault(); if (i < inputs.length - 1) { inputs[i + 1].focus(); inputs[i + 1].select(); } }
+      });
+      inp.addEventListener('focus', () => inp.select());
+    });
+  }
+
+  function refrainToText(cells) {
+    const ms = [];
+    for (let m = 0; m < 8; m++) ms.push(cells.slice(m * 6, m * 6 + 6).map(c => (c && c.trim()) ? c.trim() : '_').join(' '));
+    return ms.join(' | ');
+  }
+  function textToRefrain(t) {
+    const ms = t.split('|');
+    const out = [];
+    for (let m = 0; m < 8; m++) {
+      const toks = (ms[m] || '').trim().split(/\s+/).filter(Boolean);
+      for (let k = 0; k < 6; k++) { const v = toks[k]; out.push(!v || v === '_' || v === '.' ? '' : v); }
+    }
+    return out;
+  }
+
+  function buildRefrainEditor(box) {
+    box.innerHTML = '';
+    const grid = h('div', { class: 'rf-grid' });
+    const inputs = [];
+    for (let m = 0; m < 8; m++) {
+      const meas = h('div', { class: 'rf-meas' }, h('div', { class: 'rf-mnum' }, (m + 1) + '마디'));
+      const row = h('div', { class: 'rf-row' });
+      for (let b = 0; b < 3; b++) {
+        const beat = h('div', { class: 'rf-beat' });
+        for (let j = 0; j < 2; j++) {
+          const k = m * 6 + b * 2 + j;
+          const dotted = j === 1 && M.REFRAIN.dotted[m + '-' + b];
+          const inp = h('input', { class: 'cell', type: 'text', autocomplete: 'off', 'data-k': k });
+          inp.value = S.psalm.refrain[k] || '';
+          inputs.push(inp);
+          beat.append(h('div', { class: 'rf-slot' + (dotted ? ' dotted' : '') },
+            h('div', { class: 'solfa', title: dotted ? '16분음표 자리' : '8분음표 자리' }, M.SOLFA[M.REFRAIN.deg[k]] + (dotted ? '¹⁶' : '')), inp));
+        }
+        row.append(beat);
+      }
+      meas.append(row);
+      grid.append(meas);
+    }
+    const ta = h('textarea', { class: 'rf-text', rows: 3, spellcheck: 'false' });
+    ta.value = refrainToText(S.psalm.refrain);
+    wireCells(inputs, (k, v) => {
+      S.psalm.refrain[k] = v.trim();
+      ta.value = refrainToText(S.psalm.refrain);
+      changed();
+    });
+    ta.addEventListener('input', () => {
+      S.psalm.refrain = textToRefrain(ta.value);
+      inputs.forEach((inp, k) => { inp.value = S.psalm.refrain[k]; });
+      changed();
+    });
+    box.append(grid,
+      h('details', { class: 'rf-adv' }, h('summary', null, '한 줄 텍스트로 보기/붙여넣기'),
+        h('p', { class: 'hint' }, '칸은 띄어쓰기, 마디는 | 로 구분. 빈 칸은 _'), ta),
+      h('div', { class: 'btnrow' },
+        h('button', { type: 'button', class: 'ghost', onclick: () => { if (confirm('후렴 가사 칸을 모두 비울까요?')) { S.psalm.refrain = Array(48).fill(''); buildRefrainEditor(box); changed(); } } }, '후렴 칸 비우기')));
+  }
+
+  function phraseRow(obj, labels, autoFn, opts) {
+    opts = opts || {};
+    const wrap = h('div', { class: 'ph' });
+    const rec = h('input', { type: 'text', class: 'rec', placeholder: opts.ph || '낭송 부분' });
+    rec.value = obj.rec;
+    rec.addEventListener('input', () => { obj.rec = rec.value; changed(); });
+    let rec2 = null;
+    if (opts.two) {
+      rec2 = h('input', { type: 'text', class: 'rec rec2', placeholder: opts.ph2 || '둘째 마디' });
+      rec2.value = obj.rec2 || '';
+      rec2.addEventListener('input', () => { obj.rec2 = rec2.value; changed(); });
+    }
+    const cellBox = h('div', { class: 'ph-cells' });
+    const leadAt = opts.leadAt == null ? 0 : opts.leadAt;
+    let leadInp = null;
+    const order = [];   // 화면 순서: ['lead'] 또는 칸 번호
+    const inputs = [];
+    obj.cells.forEach((c, i) => {
+      if (i === leadAt) {
+        leadInp = h('input', { type: 'text', class: 'cell lead', autocomplete: 'off', title: '단어가 종지 음표 앞에서 이어질 때 앞부분 (예: 일|으키셨네 의 "일")' });
+        leadInp.value = obj.lead || '';
+        cellBox.append(h('div', { class: 'ph-slot' }, h('div', { class: 'solfa' }, '이어짐'), leadInp));
+        inputs.push(leadInp); order.push('lead');
+      }
+      const inp = h('input', { type: 'text', class: 'cell' + (opts.wide && opts.wide.includes(i) ? ' wide' : ''), autocomplete: 'off' });
+      inp.value = c;
+      cellBox.append(h('div', { class: 'ph-slot' }, h('div', { class: 'solfa' }, labels[i]), inp));
+      inputs.push(inp); order.push(i);
+    });
+    wireCells(inputs, (j, v) => { const k = order[j]; if (k === 'lead') obj.lead = v.trim(); else obj.cells[k] = v.trim(); changed(); });
+    const btn = h('button', {
+      type: 'button', class: 'mini', title: '낭송 칸에 문장 전체를 쓰고 누르면 뒤쪽 음절을 음표 칸에 자동으로 나눠요',
+      onclick: () => {
+        const wide = opts.wide || [];
+        const head = obj.cells.filter((c, i) => wide.includes(i)).join(' ');
+        const tail = (obj.lead || '') + obj.cells.filter((c, i) => !wide.includes(i) && c !== '-').join('');
+        const full = [obj.rec, obj.rec2 || '', head, tail].filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+        const r = autoFn(full);
+        obj.rec = r.rec; obj.cells = cleanCells(r.cells);
+        if (rec2) { obj.rec2 = r.rec2 || ''; rec2.value = obj.rec2; }
+        obj.lead = r.lead || '';
+        rec.value = obj.rec; inputs.forEach((inp, j) => { const k = order[j]; inp.value = k === 'lead' ? obj.lead : (obj.cells[k] || ''); });
+        changed();
+      }
+    }, '자동');
+    const clr = h('button', {
+      type: 'button', class: 'mini ghost', title: '이 줄 비우기',
+      onclick: () => { obj.rec = ''; obj.lead = ''; if (rec2) { obj.rec2 = ''; rec2.value = ''; } obj.cells = obj.cells.map(() => ''); rec.value = ''; inputs.forEach(i => { i.value = ''; }); rec.focus(); changed(); }
+    }, '×');
+    wrap.append(h('div', { class: 'ph-top' }, h('span', { class: 'ph-label' }, opts.label || ''), rec, rec2, btn, clr), cellBox);
+    return wrap;
+  }
+
+  const LBL_A = ['시', '도', '레', '도𝄐'];
+  const LBL_B = ['도𝄐 (둘째 마디)', '레', '도', '도', '미', '레', '도'];
+  const LBL_AL_A = ['미', '파', '레', '미'];
+  const LBL_AL_B = ['파', '미', '레', '레𝄐 (비우면 붙임줄)', '도'];
+
+  function buildVersesEditor(box) {
+    box.innerHTML = '';
+    S.psalm.verses.forEach((v, vi) => {
+      const card = h('div', { class: 'verse' },
+        h('div', { class: 'verse-h' }, h('b', null, (vi + 1) + '절'),
+          h('span', { class: 'sp' }),
+          vi > 0 ? h('button', { type: 'button', class: 'mini ghost', title: '위로', onclick: () => { const a = S.psalm.verses; [a[vi - 1], a[vi]] = [a[vi], a[vi - 1]]; buildVersesEditor(box); changed(); } }, '↑') : null,
+          h('button', { type: 'button', class: 'mini ghost', onclick: () => { if (confirm((vi + 1) + '절을 지울까요?')) { S.psalm.verses.splice(vi, 1); buildVersesEditor(box); changed(); } } }, '삭제')),
+        phraseRow(v.a, LBL_A, autoPsalmA, { label: '앞', two: true, ph: '첫째 마디 낭송 (문장 전체를 쓰고 [자동])', ph2: '둘째 마디 낭송' }),
+        phraseRow(v.b, LBL_B, autoPsalmB, { label: '뒤', ph: '낭송 마디', wide: [0], leadAt: 1 }));
+      box.append(card);
+    });
+    box.append(h('div', { class: 'btnrow' }, h('button', { type: 'button', onclick: () => { S.psalm.verses.push(newVerse()); buildVersesEditor(box); changed(); } }, '+ 절 추가')));
+  }
+
+  function buildAlleluiaEditor(box) {
+    box.innerHTML = '';
+    const L = S.alleluia.lines;
+    box.append(
+      phraseRow(L[0], LBL_AL_A, t => autoAlleluia(t, 0), { label: '1', ph: '첫 줄 낭송 부분' }),
+      phraseRow(L[1], LBL_AL_B, t => autoAlleluia(t, 1), { label: '2', ph: '둘째 줄 낭송 부분' }));
+  }
+
+  function imagePicker(path, label) {
+    const inp = h('input', { type: 'file', accept: 'image/*' });
+    const clear = h('button', { type: 'button', class: 'mini ghost' }, '이미지 지우기');
+    const info = h('span', { class: 'hint' });
+    const upd = () => { info.textContent = getPath(path) ? '이미지 사용 중 (자동 악보 대신 표시)' : ''; clear.style.display = getPath(path) ? '' : 'none'; };
+    inp.addEventListener('change', () => {
+      const f = inp.files[0]; if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        const im = new Image();
+        im.onload = () => { setPath(path, r.result); setPath(path + 'W', im.naturalWidth); setPath(path + 'H', im.naturalHeight); upd(); changed(); };
+        im.src = r.result;
+      };
+      r.readAsDataURL(f);
+    });
+    clear.addEventListener('click', () => { setPath(path, ''); setPath(path + 'W', 0); setPath(path + 'H', 0); inp.value = ''; upd(); changed(); });
+    upd();
+    return h('div', { class: 'imgpick' }, h('span', null, label), inp, clear, info);
+  }
+
+  function buildEditor() {
+    const ed = $('#editor');
+    ed.innerHTML = '';
+    const keyOpts = M.KEY_ORDER.map(k => [k, M.KEY_LABEL[k] + ' 장조']);
+    const sec = (title, ...kids) => h('section', { class: 'card', 'data-page': /화답송/.test(title) ? 'page2' : 'page1' }, h('h2', null, title), ...kids);
+
+    ed.append(
+      sec('기본 정보',
+        h('div', { class: 'grid2' },
+          field('날짜', 'date', { type: 'date' }),
+          field('전례색', 'color', { select: [['백', '백'], ['녹', '녹'], ['자', '자'], ['홍', '홍'], ['장미', '장미'], ['', '(표시 안 함)']] })),
+        field('축일 이름 (제목줄)', 'feast', { ph: '예: 주님 성탄 대축일' }),
+        field('전례 칸 둘째 줄', 'liturgy', { ph: '예: 예수, 마리아, 요셉의 성가정 축일(가정 성화 주간)' }),
+        h('details', null, h('summary', null, '머리글 / 성가대 이름'),
+          field('제목', 'title'), field('성가대 이름', 'choir'), field('성가대 설명', 'choirSub'))),
+      sec('성가',
+        ...SONG_ROWS.map(([k, l]) => field(l.replace(/\s+/g, ' ') + (k === 'meditation' ? ' (없으면 비워 두세요 — 표에서 빠져요)' : ''), 'songs.' + k, { ph: '예: 작은등불 138 글로리아 높으신 이의 탄생' }))),
+      sec('독서',
+        h('div', { class: 'grid2' }, field('제1독서', 'reading1', { ph: '이사야 52,7-10' }), field('제2독서', 'reading2', { ph: '히브리서 1,1-6' })),
+        h('p', { class: 'hint' }, '제2독서가 없는 날은 비워 두세요.')),
+      sec('복음환호송',
+        h('p', { class: 'hint' }, '낭송 칸에 한 줄 전체를 쓰고 [자동]을 누르면 끝 음절이 음표 칸으로 나뉘어요. “이어짐” 칸은 음표 앞에서 이어지는 단어의 앞부분(경배|하여라의 “경배”)이라 악보에서 붙여 써져요. “-”는 앞 음절을 끌어 부르는 자리.'),
+        h('div', { id: 'al-editor' }),
+        h('details', null, h('summary', null, '조성 · 이미지로 대체'),
+          field('조성', 'alleluia.key', { select: keyOpts }),
+          imagePicker('alleluia.image', '악보 이미지'))),
+      sec('복음',
+        field('출처', 'gospelRef', { ph: '요한 1,1-18' }),
+        field('본문', 'gospel', { textarea: true, rows: 7 }),
+        h('div', { class: 'grid2' },
+          field('끝 문구', 'gospelEnd'),
+          field('본문 글자 크기', 'gospelSize', { select: [['auto', '자동 (1쪽에 맞춤)'], ['15', '15px'], ['14', '14px (10.5pt)'], ['13', '13px'], ['12', '12px'], ['11', '11px']] }))),
+      sec('영성체송',
+        field('출처', 'commRef', { ph: '시편 98(97),3' }),
+        field('본문', 'commText', { textarea: true, rows: 2 })),
+      sec('화답송 — 후렴',
+        h('p', { class: 'hint' }, '8분음표 한 칸에 한 음절. 빈 칸은 앞 음표에 합쳐져 길어지고, “-”는 같은 음절을 다음 음으로 끌어요. 칸 위 글자는 원래 선율의 계이름(¹⁶ = 16분음표 자리). 스페이스를 누르면 다음 칸으로 넘어가요.'),
+        h('div', { id: 'rf-editor' })),
+      sec('화답송 — 시편',
+        h('details', { class: 'bulk' }, h('summary', null, '시편 본문 한꺼번에 붙여넣기'),
+          h('p', { class: 'hint' }, '한 줄에 한 소절씩. 두 줄이 한 절(앞 소절, 뒤 소절)이에요. 붙여넣고 [자동 배치]를 누르면 절이 새로 만들어져요.'),
+          h('textarea', { id: 'bulk-psalm', rows: 6, placeholder: '주님께 노래하여라, 새로운 노래. 그분이 기적들을 일으키셨네.\n그분의 오른손이, 거룩한 그 팔이 승리를 가져오셨네.\n…' }),
+          h('div', { class: 'btnrow' }, h('button', { type: 'button', onclick: bulkPsalm }, '자동 배치'))),
+        h('p', { class: 'hint' }, '앞 소절은 낭송 마디가 둘(반주 화음이 바뀌는 곳)이라 칸이 두 개예요. 뒤 소절은 낭송 마디 + 늘임표 마디(넓은 칸)예요. [자동]은 둘째 마디를 마지막 쉼표·마침표 뒤에서 나눠요.'),
+        h('div', { id: 'verses-editor' }),
+        h('details', null, h('summary', null, '화답송 설정'),
+          h('div', { class: 'grid2' }, field('제목', 'psalm.title'), field('작곡', 'psalm.composer')),
+          field('부제 (선택)', 'psalm.ref', { ph: '예: 시편 98(97),1.2-3ㄱㄴ.3ㄷㄹ-4.5-6' }),
+          field('조성', 'psalm.key', { select: keyOpts }),
+          field('마지막 절에서 반음 올리기 (1,2,3… / 마지막 절 괄호)', 'psalm.modulate', { type: 'checkbox', cls: 'chk' }),
+          field('반음 올린 후렴(원본 선율)도 싣기', 'psalm.finalRefrain', { type: 'checkbox', cls: 'chk' }),
+          field('절 번호 표시', 'psalm.numbers', { type: 'checkbox', cls: 'chk' }),
+          imagePicker('psalm.image', '화답송 전체를 이미지로'))));
+    buildAlleluiaEditor($('#al-editor'));
+    buildRefrainEditor($('#rf-editor'));
+    buildVersesEditor($('#verses-editor'));
+  }
+
+  function bulkPsalm() {
+    const lines = $('#bulk-psalm').value.split(/\n/).map(l => l.replace(/^\s*(◎|\d+[.)]?)\s*/u, '').trim()).filter(Boolean);
+    if (!lines.length) return;
+    const verses = [];
+    for (let i = 0; i < lines.length; i += 2) {
+      verses.push({ a: tidy(autoPsalmA(lines[i])), b: lines[i + 1] ? tidy(autoPsalmB(lines[i + 1])) : newVerse().b });
+    }
+    S.psalm.verses = verses;
+    buildVersesEditor($('#verses-editor'));
+    changed();
+  }
+
+  /* ================= 페이지 렌더링 ================= */
+  let built = { p1: null, p2: null };
+  function renderPages() {
+    let p1, p2;
+    try { p1 = Page.page1(S); p2 = Page.page2(S); }
+    catch (e) { console.error(e); setStatus('⚠ 그리기 오류: ' + e.message); return; }
+    built = { p1, p2 };
+    $('#pages').innerHTML = `<div class="page" id="page1">${p1.svg}</div><div class="page" id="page2">${p2.svg}</div>`;
+    const warn = [];
+    if (p1.overflow) warn.push('1쪽 내용이 A4 한 장을 넘어요 (복음 글자 크기를 줄여 보세요)');
+    if (p2.overflow) warn.push('화답송 쪽이 A4 한 장을 넘어요');
+    $('#page1').classList.toggle('overflow', p1.overflow);
+    $('#page2').classList.toggle('overflow', p2.overflow);
+    setStatus(warn.length ? '⚠ ' + warn.join(' · ') : '');
+    fitPreview();
+  }
+
+  function fitPreview() {
+    const pane = $('#preview');
+    const pages = $('#pages');
+    const w = pane.clientWidth - 24;
+    const z = Math.min(1, w / 794);
+    pages.style.zoom = z;
+  }
+
+  /* ================= 내보내기 ================= */
+  function download(name, blob) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function baseName() { return '선곡표_' + (S.date || '').replace(/-/g, '') + (S.feast ? '_' + S.feast.replace(/\s+/g, '') : ''); }
+  function exportJSON() { download(baseName() + '.json', new Blob([JSON.stringify(S, null, 2)], { type: 'application/json' })); }
+  function importJSON(file) {
+    const r = new FileReader();
+    r.onload = () => {
+      try { S = mergeDefaults(JSON.parse(r.result)); buildEditor(); renderPages(); save(); }
+      catch (e) { alert('JSON 파일을 읽지 못했어요: ' + e.message); }
+    };
+    r.readAsText(file);
+  }
+  async function busy(btn, fn) {
+    const t = btn.textContent; btn.disabled = true; btn.textContent = '만드는 중…';
+    try { await fn(); } catch (e) { console.error(e); alert('저장하지 못했어요: ' + e.message); }
+    finally { btn.disabled = false; btn.textContent = t; }
+  }
+  const exportPNG = (which, suffix) => Page.pngBlob(built[which].svg, 3).then(b => download(baseName() + suffix + '.png', b));
+  const exportPDF = () => Page.pdfBlob([built.p1.svg, built.p2.svg]).then(b => download(baseName() + '.pdf', b));
+  async function exportScores() {
+    const list = built.p1.scores.concat(built.p2.scores);
+    for (const sc of list) {
+      const b = await Page.pngBlob(Page.scoreSVG(sc.parts), 3);
+      download(baseName() + '_' + sc.name + '.png', b);
+      await new Promise(r => setTimeout(r, 400));
+    }
+  }
+
+  /* ================= 시작 ================= */
+  function init() {
+    buildEditor();
+    renderPages();
+    $('#btn-print').addEventListener('click', () => window.print());
+    $('#btn-pdf').addEventListener('click', e => busy(e.currentTarget, exportPDF));
+    $('#btn-png1').addEventListener('click', e => busy(e.currentTarget, () => exportPNG('p1', '_1쪽')));
+    $('#btn-png2').addEventListener('click', e => busy(e.currentTarget, () => exportPNG('p2', '_2쪽_화답송')));
+    $('#btn-json').addEventListener('click', exportJSON);
+    $('#file-json').addEventListener('change', e => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; });
+    $('#btn-example').addEventListener('click', () => { if (confirm('지금 내용을 지우고 예시(2026.12.25)를 불러올까요?')) { S = makeExample(); buildEditor(); renderPages(); save(); } });
+    $('#btn-new').addEventListener('click', () => { if (confirm('새 선곡표를 시작할까요? (후렴·복음환호송 선율 설정은 유지돼요)')) { const keep = { psalm: S.psalm, alleluia: S.alleluia, title: S.title, choir: S.choir, choirSub: S.choirSub }; S = blankState(); S.title = keep.title; S.choir = keep.choir; S.choirSub = keep.choirSub; S.psalm.key = keep.psalm.key; S.psalm.composer = keep.psalm.composer; S.alleluia.key = keep.alleluia.key; buildEditor(); renderPages(); save(); } });
+    $('#btn-scores').addEventListener('click', e => busy(e.currentTarget, exportScores));
+    document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+      document.body.dataset.tab = b.dataset.tab;
+      document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+      if (b.dataset.tab === 'preview') fitPreview();
+    }));
+    window.addEventListener('resize', fitPreview);
+    let lastPage = null;
+    $('#editor').addEventListener('focusin', e => {
+      const c = e.target.closest('[data-page]'); if (!c) return;
+      const pg = c.dataset.page;
+      if (pg === lastPage) return; lastPage = pg;
+      const el = document.getElementById(pg), pane = $('#preview');
+      if (el && pane.scrollHeight > pane.clientHeight) pane.scrollTo({ top: el.offsetTop * (parseFloat($('#pages').style.zoom) || 1) - 8, behavior: 'smooth' });
+    });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(renderPages);
+  }
+  window.__app = { autoPsalmA, autoPsalmB, autoAlleluia, get state() { return S; }, renderPages };
+  document.addEventListener('DOMContentLoaded', init);
+})();

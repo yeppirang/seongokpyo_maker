@@ -1,0 +1,275 @@
+/* 선곡표 A4 페이지를 통째로 SVG로 그리기 + PNG / PDF 직접 내보내기 (외부 라이브러리 없음) */
+(function () {
+  'use strict';
+  const M = window.Music, FONT = M.FONT;
+  const PW = 794, PH = 1123, ML = 38, MT = 34, CW = 718;
+  const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const r2 = n => Math.round(n * 100) / 100;
+  const tw = (t, size, weight) => M.textW(t, size, weight);
+
+  function T(x, y, str, size, o) {
+    o = o || {};
+    if (str == null || str === '') return '';
+    return `<text x="${r2(x)}" y="${r2(y)}" font-size="${size}"${o.bold ? ' font-weight="bold"' : ''}${o.weight ? ` font-weight="${o.weight}"` : ''}${o.anchor ? ` text-anchor="${o.anchor}"` : ''} xml:space="preserve">${esc(str)}</text>`;
+  }
+  // 폭에 맞게 글자 크기 줄이기
+  function fitSize(str, size, maxW, weight) {
+    const w = tw(str, size, weight);
+    return w > maxW ? Math.max(size * 0.6, size * maxW / w) : size;
+  }
+
+  /* ---------- 문단 줄바꿈 (띄어쓰기 단위, 양쪽 정렬) ---------- */
+  function wrap(text, size, width) {
+    const out = [];
+    const spW = tw(' ', size);
+    String(text || '').split(/\n/).forEach(para => {
+      const words = para.split(/\s+/).filter(Boolean);
+      if (!words.length) { out.push({ words: [], last: true }); return; }
+      let line = [], lw = 0;
+      const flush = last => { out.push({ words: line, last }); line = []; lw = 0; };
+      words.forEach(w => {
+        let ww = tw(w, size);
+        // 한 단어가 줄보다 길면 글자 단위로 자르기
+        while (ww > width) {
+          if (line.length) flush(false);
+          let cut = w.length;
+          while (cut > 1 && tw(w.slice(0, cut), size) > width) cut--;
+          line = [{ t: w.slice(0, cut), w: tw(w.slice(0, cut), size) }]; flush(false);
+          w = w.slice(cut); ww = tw(w, size);
+        }
+        const need = line.length ? lw + spW + ww : ww;
+        if (need > width && line.length) flush(false);
+        line.push({ t: w, w: ww });
+        lw = line.length === 1 ? ww : lw + spW + ww;
+      });
+      flush(true);
+    });
+    return out;
+  }
+  function paragraph(lines, x, y, size, lh, width, justify) {
+    const spW = tw(' ', size);
+    let svg = '';
+    lines.forEach((ln, i) => {
+      if (!ln.words.length) return;
+      const by = y + i * lh;
+      const sum = ln.words.reduce((a, w) => a + w.w, 0);
+      const gap = justify && !ln.last && ln.words.length > 1 ? (width - sum) / (ln.words.length - 1) : spW;
+      let cx = x, spans = '';
+      ln.words.forEach(w => { spans += `<tspan x="${r2(cx)}">${esc(w.t)}</tspan>`; cx += w.w + gap; });
+      svg += `<text y="${r2(by)}" font-size="${size}">${spans}</text>`;
+    });
+    return svg;
+  }
+
+  function wrapPage(inner) {
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${PW}" height="${PH}" viewBox="0 0 ${PW} ${PH}" font-family='${FONT}'>` +
+      `<rect width="${PW}" height="${PH}" fill="#fff"/>${inner}</svg>`;
+  }
+  function place(score, x, y) { return `<g transform="translate(${r2(x)},${r2(y)})">${score.body}</g>`; }
+  function imageBlock(img, x, y) {
+    const h = img.w && img.h ? CW * img.h / img.w : 200;
+    return { svg: `<image href="${img.src}" x="${x}" y="${r2(y)}" width="${CW}" height="${r2(h)}" preserveAspectRatio="xMidYMid meet"/>`, h };
+  }
+
+  const SONG_ROWS = [['entrance', '입    당'], ['offertory', '봉    헌'], ['communion', '영 성 체'], ['meditation', '묵 상 곡'], ['recessional', '파    견']];
+
+  function fmtDate(d) {
+    if (!d) return { full: '', short: '' };
+    const [y, m, dd] = d.split('-').map(Number);
+    return { full: `${y}년 ${m}월 ${dd}일`, short: `${m}월 ${dd}일` };
+  }
+
+  /* ================= 1쪽 ================= */
+  function page1(S) {
+    const scores = [];
+    let alleluia;
+    if (S.alleluia.image) alleluia = { image: { src: S.alleluia.image, w: S.alleluia.imageW, h: S.alleluia.imageH } };
+    else {
+      const Tn = M.alleluiaTones(S.alleluia.key);
+      const o = { width: CW, sp: 7.5, fs: 14, recFs: 13, cadScale: 1.6, gapF: 0.3 };
+      const a = M.renderChant(Tn.A, [S.alleluia.lines[0]], o);
+      const b = M.renderChant(Tn.B, [S.alleluia.lines[1]], o);
+      alleluia = { list: [a, b] };
+      scores.push({ name: '복음환호송', parts: [a, b] });
+    }
+    const build = gs => {
+      let s = '', y = MT;
+      const d = fmtDate(S.date);
+      const head = [d.full, S.feast].filter(Boolean).join('/') + (S.color ? `(${S.color})` : '');
+      // 머리글
+      const HH = 78, RW = 134, rx = ML + CW - RW;
+      s += `<rect x="${ML + 1}" y="${y + 1}" width="${CW - 2}" height="${HH - 2}" fill="none" stroke="#000" stroke-width="2"/>`;
+      s += `<line x1="${rx}" y1="${y}" x2="${rx}" y2="${y + HH}" stroke="#000" stroke-width="2"/>`;
+      s += T(ML + 11, y + 32, S.title, fitSize(S.title, 27, CW - RW - 22, 'bold'), { bold: true });
+      s += T(ML + 11, y + 64, head, fitSize(head, 23, CW - RW - 22));
+      s += T(rx + RW / 2, y + 52, S.choir, fitSize(S.choir, 23, RW - 10, 'bold'), { anchor: 'middle', bold: true });
+      s += T(rx + RW / 2, y + 68, S.choirSub, fitSize(S.choirSub, 9, RW - 8), { anchor: 'middle' });
+      y += HH + 8;
+      // 성가 표
+      const songRows = SONG_ROWS.filter(([k]) => k !== 'meditation' || (S.songs.meditation || '').trim());
+      const LW = Math.round(CW * 0.34), rowsH = [22, 22].concat(songRows.map(() => 24));
+      const tableH = rowsH.reduce((a, b) => a + b, 0);
+      const vx = ML + LW, vw = CW - LW;
+      let ry = y + 44;
+      s += `<rect x="${ML}" y="${ry}" width="${LW}" height="${tableH - 44}" fill="#d9d9d9"/>`;
+      s += `<rect x="${vx}" y="${ry}" width="${vw}" height="${tableH - 44}" fill="#ededed"/>`;
+      s += `<g stroke="#000" stroke-width="1" fill="none"><rect x="${ML + 0.5}" y="${y + 0.5}" width="${CW - 1}" height="${tableH - 1}"/>` +
+        `<line x1="${vx + 0.5}" y1="${y}" x2="${vx + 0.5}" y2="${y + tableH}"/>` +
+        `<line x1="${vx}" y1="${y + 22.5}" x2="${ML + CW}" y2="${y + 22.5}" stroke-dasharray="3 2" stroke="#666"/>`;
+      for (let i = 0; i < songRows.length; i++) s += `<line x1="${ML}" y1="${ry + i * 24 + 0.5}" x2="${ML + CW}" y2="${ry + i * 24 + 0.5}"/>`;
+      s += `</g>`;
+      s += T(ML + LW / 2, y + 28, '전    례', 15, { anchor: 'middle', bold: true });
+      s += T(vx + vw / 2, y + 16.5, d.short, 15, { anchor: 'middle' });
+      s += T(vx + vw / 2, y + 38.5, S.liturgy, fitSize(S.liturgy, 14, vw - 12), { anchor: 'middle' });
+      songRows.forEach(([k, l], i) => {
+        const by = ry + i * 24 + 17.5;
+        s += T(ML + LW / 2, by, l, 15, { anchor: 'middle' });
+        const v = S.songs[k] || '';
+        s += T(vx + vw / 2, by, v, fitSize(v, 15, vw - 12, 'bold'), { anchor: 'middle', bold: true });
+      });
+      y += tableH + 10;
+      // 독서
+      const rd = [['제1독서', S.reading1], ['제2독서', S.reading2]].filter(r => r[1]);
+      if (rd.length) {
+        rd.forEach((r, i) => { const x = ML + i * CW / 2; s += T(x, y + 14, r[0], 14, { bold: true }) + T(x, y + 34, r[1], 14); });
+        y += 46;
+      }
+      // 복음환호송
+      s += T(ML, y + 15, '† 복음환호송', 15, { bold: true }); y += 22;
+      if (alleluia.image) { const b = imageBlock(alleluia.image, ML, y); s += b.svg; y += b.h; }
+      else alleluia.list.forEach(sc => { s += place(sc, ML, y); y += sc.height; });
+      y += 6;
+      // 복음
+      s += T(ML, y + 15, '† 복음' + (S.gospelRef ? ` (${S.gospelRef})` : ''), 15, { bold: true }); y += 24;
+      const lh = gs * 1.62;
+      const lines = wrap(S.gospel, gs, CW);
+      s += paragraph(lines, ML, y + gs, gs, lh, CW, true);
+      y += lines.length * lh + 4;
+      if (S.gospelEnd) { s += T(ML, y + 18, S.gospelEnd, 14); y += 28; }
+      // 영성체송
+      if (S.commText || S.commRef) {
+        y += 8;
+        s += T(ML, y + 15, '† 영성체송' + (S.commRef ? `(${S.commRef})` : ''), 15, { bold: true }); y += 22;
+        const cl = wrap('◎ ' + (S.commText || ''), 15, CW);
+        s += paragraph(cl, ML, y + 15, 15, 23, CW, false);
+        y += cl.length * 23;
+      }
+      return { svg: s, bottom: y };
+    };
+    let gs = S.gospelSize === 'auto' ? 14 : +S.gospelSize;
+    let res = build(gs);
+    if (S.gospelSize === 'auto') {
+      while (res.bottom > PH - MT && gs > 10.5) { gs -= 0.25; res = build(gs); }
+    }
+    return { svg: wrapPage(res.svg), overflow: res.bottom > PH - MT + 1, gospelSize: gs, scores };
+  }
+
+  /* ================= 2쪽 (화답송) ================= */
+  function page2(S) {
+    const P = S.psalm, scores = [];
+    let s = '', y = MT + 4;
+    // 제목 (자간 넓게)
+    const title = P.title || '';
+    const ts = 30, gap = 7;
+    const chars = [...title];
+    const totalW = chars.reduce((a, c) => a + tw(c, ts), 0) + gap * Math.max(0, chars.length - 1);
+    let cx = ML + CW / 2 - totalW / 2;
+    chars.forEach(c => { s += T(cx, y + 30, c, ts); cx += tw(c, ts) + gap; });
+    y += 44;
+    s += T(ML, y + 14, P.ref, 15);
+    s += T(ML + CW, y + 14, P.composer, 15, { anchor: 'end' });
+    y += 24;
+    if (P.image) {
+      const b = imageBlock({ src: P.image, w: P.imageW, h: P.imageH }, ML, y); s += b.svg; y += b.h;
+    } else {
+      const rf = M.renderRefrain({ cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single' });
+      s += place(rf, ML, y); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
+      const rows = P.verses;
+      if (rows.length) {
+        const Tn = M.psalmTones(P.key, P.modulate);
+        const A = M.renderChant(Tn.A, rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells })), { width: CW, sp: 8, fs: 14, recFs: 14, numbers: P.numbers, cadScale: 0.8, gapF: 0.3 });
+        const B = M.renderChant(Tn.B, rows.map(v => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells })), { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3 });
+        y += 8; s += place(A, ML, y); y += A.height; s += place(B, ML, y); y += B.height;
+        scores.push({ name: '화답송-시편', parts: [A, B] });
+        if (P.modulate && P.finalRefrain) {
+          // 원본 그대로: 반음 올린 후렴 선율만 (가사 없음)
+          const fr = M.renderRefrain({ cells: Array(48).fill(''), key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 15, withTime: false, endBar: 'final' });
+          y += 2; s += place(fr, ML, y); y += fr.height;
+          scores.push({ name: '화답송-마지막후렴', parts: [fr] });
+        }
+      }
+    }
+    return { svg: wrapPage(s), overflow: y > PH - MT + 1, scores };
+  }
+
+  /* 악보 조각들을 하나의 SVG로 */
+  function scoreSVG(parts, pad) {
+    pad = pad || 8;
+    const W = Math.max(...parts.map(p => p.width)) + pad * 2;
+    let y = pad, inner = '';
+    parts.forEach(p => { inner += place(p, pad, y); y += p.height; });
+    const H = y + pad;
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="${r2(W)}" height="${r2(H)}" viewBox="0 0 ${r2(W)} ${r2(H)}" font-family='${FONT}'><rect width="100%" height="100%" fill="#fff"/>${inner}</svg>`;
+  }
+
+  /* ================= 내보내기 ================= */
+  function svgToCanvas(svg, scale) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      const m = svg.match(/width="([\d.]+)" height="([\d.]+)"/);
+      const W = +m[1], H = +m[2];
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        c.width = Math.round(W * scale); c.height = Math.round(H * scale);
+        const x = c.getContext('2d');
+        x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(img, 0, 0, c.width, c.height);
+        resolve(c);
+      };
+      img.onerror = () => reject(new Error('SVG 이미지를 그리지 못했어요'));
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    });
+  }
+  const toBlob = (c, type, q) => new Promise(r => c.toBlob(r, type, q));
+
+  // JPEG 이미지 페이지들로 PDF 만들기
+  function pdfFromJpegs(pages) {
+    const enc = new TextEncoder();
+    const chunks = []; let len = 0; const offs = [];
+    const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; chunks.push(b); len += b.length; };
+    const obj = (n, body) => { offs[n] = len; push(`${n} 0 obj\n`); body(); push('\nendobj\n'); };
+    push('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
+    const n = pages.length, W = 595.28, H = 841.89;
+    obj(1, () => push('<< /Type /Catalog /Pages 2 0 R >>'));
+    obj(2, () => push(`<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${n} >>`));
+    pages.forEach((p, i) => {
+      const pn = 3 + 3 * i;
+      obj(pn, () => push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im${i} ${pn + 2} 0 R >> >> /Contents ${pn + 1} 0 R >>`));
+      const cs = `q ${W} 0 0 ${H} 0 0 cm /Im${i} Do Q`;
+      obj(pn + 1, () => push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream`));
+      obj(pn + 2, () => {
+        push(`<< /Type /XObject /Subtype /Image /Width ${p.w} /Height ${p.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${p.data.length} >>\nstream\n`);
+        push(p.data); push('\nendstream');
+      });
+    });
+    const total = 3 + 3 * n, xref = len;
+    let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+    for (let k = 1; k < total; k++) x += String(offs[k]).padStart(10, '0') + ' 00000 n \n';
+    push(x);
+    push(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+    return new Blob(chunks, { type: 'application/pdf' });
+  }
+
+  async function pngBlob(svg, scale) { return toBlob(await svgToCanvas(svg, scale || 3), 'image/png'); }
+  async function pdfBlob(svgs, scale) {
+    const pages = [];
+    for (const svg of svgs) {
+      const c = await svgToCanvas(svg, scale || 3.125); // 약 300dpi
+      const b = await toBlob(c, 'image/jpeg', 0.92);
+      pages.push({ data: new Uint8Array(await b.arrayBuffer()), w: c.width, h: c.height });
+    }
+    return pdfFromJpegs(pages);
+  }
+
+  window.Page = { page1, page2, scoreSVG, pngBlob, pdfBlob, PW, PH };
+})();
