@@ -674,7 +674,7 @@
       cadence: [
         { deg: 0, dur: 8, cell: 0, fermata: true, leftText: true }, { deg: 1, dur: 3, cell: 1 }, { deg: 0, dur: 1, cell: 2, barAfter: 'single' },
         { deg: 0, dur: 4, cell: 3 }, { deg: 2, dur: 4, cell: 4 }, { deg: 1, dur: 4, cell: 5, barAfter: 'single' },
-        { deg: 0, dur: 12, cell: 6, notLastRow: !!modulate }
+        { deg: 0, dur: 12, cell: 6 }
       ]
     };
     if (modulate) {
