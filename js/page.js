@@ -231,7 +231,14 @@
         const lo = Math.max(A0.xb + A0.natW[0], B0.xb + B0.natW[0]) + A0.colBar;
         const hi = Math.min(A0.recLimit - A0.natW[1], B0.recLimit - B0.natW[1]);
         const mid = A0.xb + (Math.min(A0.recLimit, B0.recLimit) - A0.xb) * 0.5;
-        const x2 = lo <= hi ? Math.min(hi, Math.max(lo, mid)) : (lo + hi) / 2;
+        let x2;
+        if (lo <= hi) x2 = Math.min(hi, Math.max(lo, mid));
+        else {
+          // 글이 길어 두 칸에 다 안 들어가면 길이 비율대로 나누고(30~70%), 넘치는 칸은 두 줄로
+          const R = Math.min(A0.recLimit, B0.recLimit) - A0.xb;
+          const w1 = Math.max(A0.natW[0], B0.natW[0]), w2 = Math.max(A0.natW[1], B0.natW[1]);
+          x2 = A0.xb + R * Math.min(0.7, Math.max(0.3, w1 / (w1 + w2)));
+        }
         const A = withRegions(op => M.renderChant(Tn.A, rowsA, op), Object.assign({ numbers: P.numbers, forceCols: [x2], tailPad: P.modulate ? 13.6 : 0 }, co));
         const B = withRegions(op => M.renderChant(Tn.B, rowsB, op), Object.assign({ forceCols: [x2] }, co));
         y += 8 + g; s += place(A, ML, y, regs); y += A.height;

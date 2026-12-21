@@ -550,28 +550,30 @@
     const avail = Math.max(60, recLimit - xb);
     const colNat = size => recites.map((_, k) => Math.max(breveSpace, ...texts.map(tr => textW(tr[k], size)) ) + 0.6 * sp);
     const sum = a => a.reduce((x, y) => x + y, 0) + colBar * (K - 1);
-    let size = recFs, colW = colNat(size), wrapMode = false;
+    let size = recFs, colW = colNat(size);
     const natW = colW.slice();
     if (opt.forceCols && K > 1) {
       // 다른 단과 세로줄 위치를 맞추기 위해 칸 시작 위치 고정
       const xs = [xb].concat(opt.forceCols);
       colW = xs.map((x, k) => (k < K - 1 ? xs[k + 1] - colBar : recLimit) - x);
-      const fit = Math.min(1, ...colW.map((w, k) => (w - 0.6 * sp) / Math.max(1, natW[k] - 0.6 * sp)));
-      size = recFs * Math.max(0.76, fit);
-      if (fit < 0.76) { size = recFs * 0.85; wrapMode = true; }
     } else if (sum(colW) > avail) {
-      size = Math.max(recFs * 0.76, recFs * avail / sum(colW));
-      colW = colNat(size);
-      if (sum(colW) > avail) {
-        size = recFs * 0.85; wrapMode = true;
-        const nat = colNat(size), tot = nat.reduce((x, y) => x + y, 0), room = avail - colBar * (K - 1);
-        colW = nat.map(w => Math.max(breveSpace, room * w / tot));
-      }
+      const room = avail - colBar * (K - 1), tot = colW.reduce((x, y) => x + y, 0);
+      colW = colW.map(w => Math.max(breveSpace, room * w / tot));
     }
+    // 칸보다 긴 글: 조금(최대 10%) 줄이고, 그래도 넘치면 그 칸 안에서 두 줄로
+    const fitAll = Math.min(1, ...colW.map((w, k) => (w - 0.6 * sp) / Math.max(1, natW[k] - 0.6 * sp)));
+    size = recFs * Math.max(0.9, fitAll);
     const colX = [xb];
     for (let k = 1; k < K; k++) colX.push(colX[k - 1] + colW[k - 1] + colBar);
     const meta = { xb, recLimit, natW, colBar };
-    const rowsL = texts.map(tr => tr.map((t, k) => wrapMode ? wrapLines(t, size, colW[k] - 0.6 * sp) : [t]));
+    const rowsL = texts.map(tr => tr.map((t, k) => {
+      const w = colW[k] - 0.6 * sp;
+      if (textW(t, size) <= w) return { lines: [t], size };
+      // 두 줄까지: 두 줄에 안 들어가면 그 칸만 글자를 더 줄임
+      let sz = size, ls = wrapLines(t, sz, w);
+      while (ls.length > 2 && sz > recFs * 0.72) { sz -= 0.5; ls = wrapLines(t, sz, w); }
+      return { lines: ls, size: sz };
+    }));
 
     const P = new Pen(sp);
     const topPad = 3.2 * sp + (tone.cadence.some(c => c.volta) ? 1.4 * sp : 0);
@@ -612,9 +614,10 @@
     rows.forEach((r, ri) => {
       if (opt.numbers && r.num != null && r.num !== '') P.text(r.num + '.', xb - 0.55 * sp, ly, fs * 0.92, 'end');
       let nl = 1;
-      rowsL[ri].forEach((lines, k) => {
-        lines.forEach((ln, li) => P.text(ln, colX[k] - 0.15 * sp, ly + li * lineH, size, 'start'));
-        nl = Math.max(nl, lines.length);
+      let extra = 0;
+      rowsL[ri].forEach((c, k) => {
+        c.lines.forEach((ln, li) => P.text(ln, colX[k] - 0.15 * sp, ly + li * c.size * 1.3, c.size, 'start'));
+        extra = Math.max(extra, (c.lines.length - 1) * c.size * 1.3);
       });
       placed.forEach(n => {
         const t = lyricOf(n, ri);
@@ -641,7 +644,7 @@
           else C.push({ key: r.path + '.cells.' + n.cell, x: n.x + n.hw / 2, y: ly, w: Math.max(fs * 1.1, Math.min(n.x - pb, nb - n.x) - 2), fs, align: 'center', cell: true, group: grp });
         });
       }
-      ly += rowPitch + (nl - 1) * lineH;
+      ly += rowPitch + extra;
     });
     const H = ly - rowPitch + fs * 0.7;
     return { svg: wrapSvg(P, W, H), body: `<g fill="#000">${P.out.join('')}</g>`, width: W, height: H, meta };
