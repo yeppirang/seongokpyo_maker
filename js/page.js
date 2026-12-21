@@ -210,7 +210,8 @@
     if (P.image) {
       const b = imageBlock({ src: P.image, w: P.imageW, h: P.imageH }, ML, y); s += b.svg; y += b.h;
     } else {
-      const hints = M.REFRAIN.deg.map(d => M.SOLFA[d]);
+      const baseSet = new Set(M.REFRAIN.baseStarts);
+      const hints = M.REFRAIN.deg.map((d, k) => baseSet.has(k) ? M.SOLFA[d] : '·');
       const rf = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single', keyPrefix: 'psalm.refrain.', hints });
       s += place(rf, ML, y, regs); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
       const rows = P.verses;
@@ -221,10 +222,12 @@
         y += 8; s += place(A, ML, y, regs); y += A.height; s += place(B, ML, y, regs); y += B.height;
         regs.push({ key: '__addVerse', x: ML + CW - 90, y: y - 4, w: 90, fs: 12, button: '+ 절 추가' });
         scores.push({ name: '화답송-시편', parts: [A, B] });
-        if (P.modulate && P.finalRefrain) {
-          // 원본 그대로: 반음 올린 후렴 선율만 (가사 없음)
-          const fr = M.renderRefrain({ cells: Array(48).fill(''), key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 15, withTime: false, endBar: 'final' });
-          y += 2; s += place(fr, ML, y); y += fr.height;
+        if (P.modulate) {
+          // 원본 그대로: '마지막 절' 마디(원래 조) ‖ 반음 올린 후렴 선율 (가사 없음)
+          const last = rows.length - 1;
+          const fr = withRegions(op => M.renderRefrain(op), { cells: Array(48).fill(''), key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 14, withTime: false, endBar: 'final',
+            prefix: { key: P.key, lyric: rows[last].b.cells[6], editKey: `psalm.verses.${last}.b.cells.6` } });
+          y += 2; s += place(fr, ML, y, regs); y += fr.height;
           scores.push({ name: '화답송-마지막후렴', parts: [fr] });
         }
       }

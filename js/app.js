@@ -285,7 +285,7 @@
           const inp = h('input', { class: 'cell', type: 'text', autocomplete: 'off', 'data-k': k });
           inp.value = S.psalm.refrain[k] || '';
           inputs.push(inp);
-          beat.append(h('div', { class: 'rf-slot' + (dotted ? ' dotted' : '') },
+          beat.append(h('div', { class: 'rf-slot' + (dotted ? ' dotted' : '') + (M.REFRAIN.baseStarts.includes(k) ? ' base' : '') },
             h('div', { class: 'solfa', title: dotted ? '16분음표 자리' : '8분음표 자리' }, M.SOLFA[M.REFRAIN.deg[k]] + (dotted ? '¹⁶' : '')), inp));
         }
         row.append(beat);
@@ -449,7 +449,7 @@
         field('출처', 'commRef', { ph: '시편 98(97),3' }),
         field('본문', 'commText', { textarea: true, rows: 2 })),
       sec('화답송 — 후렴',
-        h('p', { class: 'hint' }, '8분음표 한 칸에 한 음절. 빈 칸은 앞 음표에 합쳐져 길어지고, “-”는 같은 음절을 다음 음으로 끌어요. 칸 위 글자는 원래 선율의 계이름(¹⁶ = 16분음표 자리). 스페이스를 누르면 다음 칸으로 넘어가요.'),
+        h('p', { class: 'hint' }, '8분음표 한 칸에 한 음절. 원래 선율의 음(굵은 테두리 칸)은 가사가 없어도 그대로 남고, 나머지 빈 칸은 앞 음표에 합쳐져 길어지고, “-”는 같은 음절을 다음 음으로 끌어요. 칸 위 글자는 원래 선율의 계이름(¹⁶ = 16분음표 자리). 스페이스를 누르면 다음 칸으로 넘어가요.'),
         h('div', { id: 'rf-editor' })),
       sec('화답송 — 시편',
         h('details', { class: 'bulk' }, h('summary', null, '시편 본문 한꺼번에 붙여넣기'),
@@ -462,8 +462,7 @@
           h('div', { class: 'grid2' }, field('제목', 'psalm.title'), field('작곡', 'psalm.composer')),
           field('부제 (선택)', 'psalm.ref', { ph: '예: 시편 98(97),1.2-3ㄱㄴ.3ㄷㄹ-4.5-6' }),
           field('조성', 'psalm.key', { select: keyOpts }),
-          field('마지막 절에서 반음 올리기 (1,2,3… / 마지막 절 괄호)', 'psalm.modulate', { type: 'checkbox', cls: 'chk' }),
-          field('반음 올린 후렴(원본 선율)도 싣기', 'psalm.finalRefrain', { type: 'checkbox', cls: 'chk' }),
+          field('마지막 절에서 반음 올리기 (원본 마지막 줄 포함)', 'psalm.modulate', { type: 'checkbox', cls: 'chk' }),
           field('절 번호 표시', 'psalm.numbers', { type: 'checkbox', cls: 'chk' }),
           imagePicker('psalm.image', '화답송 전체를 이미지로'))));
     buildAlleluiaEditor($('#al-editor'));

@@ -91,6 +91,7 @@ input.cell.wide { width: 4.6em; }
 .rf-beat { display: flex; gap: 2px; padding-right: 6px; border-right: 1px dashed #d9dde2; }
 .rf-beat:last-child { border-right: 0; padding-right: 0; }
 .rf-slot.dotted input.cell { background: #f6f3ea; }
+.rf-slot.base input.cell { border-color: #8aa3c7; border-width: 1.5px; }
 .rf-text { width: 100%; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
 
 .verse { border: 1px solid #e4e7eb; border-radius: 8px; padding: 8px; margin-bottom: 8px; background: #fafbfc; }

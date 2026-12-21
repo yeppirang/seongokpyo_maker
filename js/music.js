@@ -82,6 +82,17 @@
     }
     return x;
   }
+  function keySigW(sp, key) {
+    const n = Math.abs(KEYS[key].sig), sharp = KEYS[key].sig > 0;
+    return n * (sharp ? ENG.sharpStep : ENG.flatStep) * sp + (n ? 0.6 * sp : 0);
+  }
+  function drawKeySig(P, top, x, key) {
+    const sp = P.sp, sig = KEYS[key].sig, n = Math.abs(sig), sharp = sig > 0;
+    for (let i = 0; i < n; i++) {
+      P.glyph(sharp ? 'sharp' : 'flat', x, staffY(top, sp, sharp ? SHARP_STEPS[i] : FLAT_STEPS[i]));
+      x += (sharp ? ENG.sharpStep : ENG.flatStep) * sp;
+    }
+  }
   function headerWidth(sp, key, withTime) {
     const n = Math.abs(KEYS[key].sig), sharp = KEYS[key].sig > 0;
     return 0.6 * sp + G.gClef.x2 * sp + 0.8 * sp + n * (sharp ? ENG.sharpStep : ENG.flatStep) * sp + (n ? 0.6 * sp : 0) + (withTime ? (Math.max(G.ts3.x2, G.ts4.x2) + 0.6) * sp : 0);
@@ -270,9 +281,9 @@
     const tStep = tonicStep(key, REFRAIN.centerDeg);
     const N = REFRAIN.measures * 6;
     const starts = [];
-    for (let k = 0; k < N; k++) if (filled(cells[k])) starts.push(k);
-    if (!starts.length) starts.push(...REFRAIN.baseStarts);
-    if (starts[0] !== 0) starts.unshift(0);
+    // 원래 선율의 음(baseStarts)은 가사가 없어도 항상 유지, 가사가 있는 칸에서 음표가 더 나뉨
+    const base = new Set(REFRAIN.baseStarts);
+    for (let k = 0; k < N; k++) if (base.has(k) || filled(cells[k])) starts.push(k);
     const total = REFRAIN.measures * 12;
     const notes = [];
     starts.forEach((k, i) => {
@@ -297,7 +308,7 @@
   /* 후렴 한 단(system) 배치 */
   function layoutMeteredSystem(notes, measures, opt) {
     const { sp, fs } = opt;
-    const hdr = headerWidth(sp, opt.key, opt.withTime) + 1.4 * sp;
+    const hdr = (opt.hdrOverride != null ? opt.hdrOverride : headerWidth(sp, opt.key, opt.withTime)) + 1.4 * sp;
     const ms = notes.filter(n => measures.includes(n.measure));
     const gapL = fs * (opt.gapF || 0.45);
     const lw = ms.map(n => textW(n.lyric, fs));
@@ -335,6 +346,16 @@
     const W = opt.width;
     const notes = refrainNotes(opt.cells, opt.key);
     const LO = { gapF: 0.32, spaceF: 0.82 };
+    // 앞에 붙는 '마지막 절' 마디 (원래 조) + 겹세로줄 + 조바꿈
+    const pre = opt.prefix;
+    const preGeom = sp => {
+      const x0 = headerWidth(sp, pre.key, false) + 1.0 * sp;
+      const x1 = x0 + 5.0 * sp * 0.95, xd = x1 + 3.5 * sp * 0.95 + 0.4 * sp;
+      return { x0, x1, xd, ks: xd + 0.8 * sp, end: xd + 0.8 * sp + keySigW(sp, opt.key) };
+    };
+    if (pre) LO.hdrOverride = 0;
+    const setPre = () => { if (pre) LO.hdrOverride = preGeom(sp).end; };
+    setPre();
     // 한 줄에 다 들어가도록 크기 줄이기 (원본 레이아웃)
     if (opt.oneLine !== false) {
       const all = [...Array(REFRAIN.measures).keys()];
@@ -343,6 +364,7 @@
         if (L.natural <= W - 2 || sp <= 5.4) break;
         const f = Math.max(0.9, (W - 2) / L.natural);
         sp = Math.max(5.4, sp * f); fs = Math.max(11, fs * Math.sqrt(f));
+        setPre();
       }
     }
     // 단 나누기
@@ -364,8 +386,8 @@
       if (La.natural <= W - 2 && Lb.natural <= W - 2) { systems.length = 0; systems.push(a, b); }
     }
     const P = new Pen(sp);
-    const topPad = opt.label ? 3.4 * sp : 2.6 * sp;
-    const hasLyrics = notes.some(n => n.lyric);
+    const topPad = opt.label ? 3.4 * sp : pre ? 3.6 * sp : 2.6 * sp;
+    const hasLyrics = notes.some(n => n.lyric) || (pre && filled(pre.lyric)) || (pre && opt.collect);
     const sysH = topPad + 4 * sp + (hasLyrics ? 3.2 * sp + fs * 1.3 : 2.4 * sp);
     let y0 = 0;
     systems.forEach((meas, si) => {
@@ -377,7 +399,20 @@
       const f = Math.max(1, (xEnd - L.hdr) / stretchable);
       if (si === 0 && opt.label) P.text(opt.label, 0, top - 2.2 * sp, fs * 0.82, 'start', 'bold', '#333');
       drawStaff(P, top, 0, xEnd);
-      drawHeader(P, top, 0, opt.key, withTime);
+      let preLy = null;
+      if (pre && si === 0) {
+        const g = preGeom(sp), pStep = tonicStep(pre.key, REFRAIN.centerDeg);
+        drawHeader(P, top, 0, pre.key, false);
+        const pn = [{ x: g.x0, step: pStep, dur: 8 }, { x: g.x1, step: pStep, dur: 4 }];
+        drawNotes(P, top, pn);
+        drawBar(P, top, g.xd, 'double');
+        drawKeySig(P, top, g.ks, opt.key);
+        const vy = top - 2.6 * sp;
+        P.line(g.x0 - 0.6 * sp, vy, g.xd - 0.3 * sp, vy, 0.16 * sp);
+        P.line(g.x0 - 0.6 * sp, vy, g.x0 - 0.6 * sp, vy + 1.6 * sp, 0.16 * sp);
+        P.text(pre.label || '마지막 절', g.x0 - 0.1 * sp, vy + 1.25 * sp, fs * 0.6, 'start');
+        preLy = { x: pn[0].x + pn[0].hw / 2, w: g.x1 - g.x0 };
+      } else drawHeader(P, top, 0, opt.key, withTime);
       let x = L.hdr;
       const placed = [];
       L.ms.forEach((n, i) => {
@@ -394,6 +429,10 @@
       // 가사
       const ly = top + 4 * sp + 3.0 * sp + fs * 0.8;
       placed.forEach(n => { if (n.lyric) P.text(n.lyric, n.x + n.hw / 2, ly, fs, 'middle'); });
+      if (preLy) {
+        if (filled(pre.lyric)) P.text(String(pre.lyric).trim(), preLy.x, ly, fs, 'middle');
+        if (opt.collect && pre.editKey) opt.collect.push({ key: pre.editKey, x: preLy.x, y: ly, w: Math.max(fs * 1.4, preLy.w - 4), fs, align: 'center', cell: true, group: pre.editKey, hint: '끝음절' });
+      }
       // 편집 칸 위치 (8분음표 칸마다, 음표 사이를 시간 비율로 나눔)
       if (opt.collect && opt.keyPrefix != null) {
         const sysT0 = meas[0] * 12, sysT1 = (meas[meas.length - 1] + 1) * 12;
@@ -473,7 +512,9 @@
     const leadW = leadIdx < 0 ? 0 : Math.max(0, ...rows.map((_, r) => leadOf(r) ? textW(leadOf(r), fs) + fs * 0.12 : 0));
     const lw = cad.map(c => Math.max(0, ...rows.map((_, r) => textW(lyricOf(c, r), fsOf(c)))));
     const hwOf = c => G[DUR[c.dur].head].x2 * sp;
-    const extL = i => cad[i].leftText ? -0.1 * sp : hwOf(cad[i]) / 2 - lw[i] / 2 - (i === leadIdx ? leadW : 0);
+    // leadMode 'end': 이어지는 앞음절을 낭송 마디 끝(세로줄 바로 앞)에 오른쪽 정렬 — 낭송음으로 부른다는 게 보이게
+    const leadAtEnd = tone.leadMode === 'end';
+    const extL = i => cad[i].leftText ? -0.1 * sp : hwOf(cad[i]) / 2 - lw[i] / 2 - (i === leadIdx && !leadAtEnd ? leadW : 0);
     const extR = i => cad[i].leftText ? lw[i] - 0.1 * sp : hwOf(cad[i]) / 2 + lw[i] / 2;
     const gaps = [0];
     for (let i = 1; i < cad.length; i++) {
@@ -495,7 +536,9 @@
     const xEnd = W - 1;
     const xc = xEnd - cadW;                        // 첫 종지 음표
     const cadBar = tone.barBeforeCad ? 1.6 * sp : 0;
-    const recLimit = xc + Math.min(0, extL(0)) - gapL - cadBar; // 낭송 텍스트 오른쪽 한계
+    const cadBarX = xc + Math.min(0, extL(0)) - cadBar / 2;
+    const leadEnd = tone.barBeforeCad ? cadBarX - 0.6 * sp : xc + Math.min(0, extL(0)) - gapL - 2.2 * sp;
+    const recLimit = (leadAtEnd && leadW ? leadEnd - leadW - fs * 0.6 : xc + Math.min(0, extL(0)) - gapL - cadBar); // 낭송 텍스트 오른쪽 한계
 
     // 낭송 칸(마디) — 화음이 바뀌는 곳마다 하나
     const recites = Array.isArray(tone.recite) ? tone.recite : [tone.recite];
@@ -527,7 +570,7 @@
     // 브레베 (낭송)
     const notes = recites.map((d, k) => ({ x: colX[k], step: tStep + d, dur: 'breve' }));
     for (let k = 1; k < K; k++) drawBar(P, top, colX[k] - colBar / 2, 'single');
-    if (tone.barBeforeCad) drawBar(P, top, xc + Math.min(0, extL(0)) - cadBar / 2, 'single');
+    if (tone.barBeforeCad) drawBar(P, top, cadBarX, 'single');
     let x = xc;
     const placed = [];
     cad.forEach((c, i) => {
@@ -545,7 +588,7 @@
       const v = n.volta;
       const x1 = n.x - 0.6 * sp;
       let x2;
-      if (v.toEnd) x2 = xEnd - 0.2 * sp;
+      if (v.toEnd) x2 = xEnd - (tone.endBar === 'repeat' ? 1.0 : 0.2) * sp;
       else { const nx = placed[i + v.span]; x2 = nx ? nx.x - 1.55 * sp : xEnd - 0.2 * sp; }
       P.line(x1, vy, x2, vy, 0.16 * sp);
       P.line(x1, vy, x1, vy + 1.6 * sp, 0.16 * sp);
@@ -570,7 +613,8 @@
       });
       if (leadIdx >= 0 && leadOf(ri)) {
         const n = placed[leadIdx], t = lyricOf(n, ri);
-        P.text(leadOf(ri), n.x + n.hw / 2 - textW(t, fs) / 2 - fs * 0.12, ly, fs, 'end');
+        if (leadAtEnd) P.text(leadOf(ri), leadEnd, ly, fs, 'end');
+        else P.text(leadOf(ri), n.x + n.hw / 2 - textW(t, fs) / 2 - fs * 0.12, ly, fs, 'end');
       }
       if (opt.collect && r.path) {
         const C = opt.collect, grp = r.path;
@@ -578,7 +622,7 @@
         const vis = placed.map((n, i) => ({ n, i })).filter(({ n }) => n.cell != null && !(n.onlyLastRow && ri !== lastRow) && !(n.notLastRow && ri === lastRow && rows.length > 1));
         vis.forEach(({ n, i }, vi) => {
           if (i === leadIdx) {
-            const t = lyricOf(n, ri), right = n.x + n.hw / 2 - Math.max(textW(t, fs), fs) / 2 - fs * 0.1;
+            const t = lyricOf(n, ri), right = leadAtEnd ? leadEnd + 2 : n.x + n.hw / 2 - Math.max(textW(t, fs), fs) / 2 - fs * 0.1;
             C.push({ key: r.path + '.lead', x: right, y: ly, w: Math.max(fs * 2.2, textW(leadOf(ri), fs) + 6), fs, align: 'right', cell: true, group: grp, hint: '이어짐', quiet: true });
           }
           const nb = vis[vi + 1] ? vis[vi + 1].n.x : n.x + 2.5 * sp, pb = vi > 0 ? vis[vi - 1].n.x : n.x - 2.5 * sp;
@@ -619,33 +663,33 @@
   // 화답송 시편 (성기영) — A장조 기준 음도
   function psalmTones(key, modulate) {
     const A = {
-      key, centerDeg: -0.5, recite: [-3, -3], barBeforeCad: true, leadTo: 0, endBar: 'single',
+      key, centerDeg: -0.5, recite: [-3, -3], barBeforeCad: true, leadTo: 0, leadMode: 'end', endBar: 'single',
       cadence: [
         { deg: -1, dur: 4, cell: 0 }, { deg: 0, dur: 4, cell: 1 }, { deg: 1, dur: 4, cell: 2, barAfter: 'single' },
         { deg: 0, dur: 12, cell: 3, fermata: true }
       ]
     };
     const B = {
-      key, centerDeg: -0.5, recite: 0, barBeforeCad: true, leadTo: 1, endBar: modulate ? 'double' : 'single',
+      key, centerDeg: -0.5, recite: 0, barBeforeCad: true, leadTo: 1, endBar: 'single',
       cadence: [
         { deg: 0, dur: 8, cell: 0, fermata: true, leftText: true }, { deg: 1, dur: 3, cell: 1 }, { deg: 0, dur: 1, cell: 2, barAfter: 'single' },
-        { deg: 0, dur: 4, cell: 3 }, { deg: 2, dur: 4, cell: 4 }, { deg: 1, dur: 4, cell: 5, barAfter: modulate ? 'repeat' : null },
+        { deg: 0, dur: 4, cell: 3 }, { deg: 2, dur: 4, cell: 4 }, { deg: 1, dur: 4, cell: 5, barAfter: 'single' },
         { deg: 0, dur: 12, cell: 6, notLastRow: !!modulate }
       ]
     };
     if (modulate) {
-      B.cadence[6].volta = { label: '1, 2, 3, …', span: 1, closed: true };
-      B.cadence.push({ deg: 0, dur: 8, cell: 6, onlyLastRow: true, volta: { label: '마지막 절', toEnd: true } });
-      B.cadence.push({ deg: 0, dur: 4, cell: null });
+      // 원본처럼: 1,2,3… 괄호 + 도돌이표로 끝. 마지막 절 끝음절은 아랫단 '마지막 절' 마디에
+      B.cadence[6].volta = { label: '1, 2, 3, …', toEnd: true, closed: true };
+      B.endBar = 'repeat';
     }
     return { A, B };
   }
   // 복음환호송 — F장조 기준 (도=F)
   function alleluiaTones(key) {
     return {
-      A: { key, centerDeg: 1.5, recite: 2, leadTo: 0, endBar: 'single', cadence: [
+      A: { key, centerDeg: 1.5, recite: 2, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
         { deg: 2, dur: 2, cell: 0 }, { deg: 3, dur: 2, cell: 1 }, { deg: 1, dur: 2, cell: 2 }, { deg: 2, dur: 4, cell: 3 }] },
-      B: { key, centerDeg: 1.5, recite: 2, leadTo: 0, endBar: 'single', cadence: [
+      B: { key, centerDeg: 1.5, recite: 2, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
         { deg: 3, dur: 2, cell: 0 }, { deg: 2, dur: 2, cell: 1 }, { deg: 1, dur: 2, cell: 2, tieIfEmpty: true },
         { deg: 1, dur: 4, cell: 3, fermata: true, barAfter: 'single' }, { deg: 0, dur: 12, cell: 4 }] }
     };
