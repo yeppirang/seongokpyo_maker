@@ -316,13 +316,16 @@
     opts = opts || {};
     const wrap = h('div', { class: 'ph' });
     const rec = h('input', { type: 'text', class: 'rec', placeholder: opts.ph || '낭송 부분' });
-    rec.value = obj.rec;
-    rec.addEventListener('input', () => { obj.rec = rec.value; changed(); });
+    const toIn = v => String(v || '').replace(/\n/g, '↵'), fromIn = v => v.replace(/↵/g, '\n');
+    rec.value = toIn(obj.rec);
+    rec.addEventListener('input', () => { obj.rec = fromIn(rec.value); changed(); });
+    rec.addEventListener('keydown', e => { if (e.key === 'Enter' && e.shiftKey && !e.isComposing) { e.preventDefault(); insertBreak(rec); } });
     let rec2 = null;
     if (opts.two) {
       rec2 = h('input', { type: 'text', class: 'rec rec2', placeholder: opts.ph2 || '둘째 마디' });
-      rec2.value = obj.rec2 || '';
-      rec2.addEventListener('input', () => { obj.rec2 = rec2.value; changed(); });
+      rec2.value = toIn(obj.rec2);
+      rec2.addEventListener('input', () => { obj.rec2 = fromIn(rec2.value); changed(); });
+      rec2.addEventListener('keydown', e => { if (e.key === 'Enter' && e.shiftKey && !e.isComposing) { e.preventDefault(); insertBreak(rec2); } });
     }
     const cellBox = h('div', { class: 'ph-cells' });
     const leadAt = opts.leadAt == null ? 0 : opts.leadAt;
@@ -523,27 +526,56 @@
     const old = new Map([...layer.children].map(el => [el.dataset.key, el]));
     regions.forEach(r => {
       let el = old.get(r.key);
-      const tag = r.note ? 'DIV' : r.button ? 'BUTTON' : r.multi ? 'TEXTAREA' : 'INPUT';
+      const tag = r.handle ? 'DIV' : r.note ? 'DIV' : r.button ? 'BUTTON' : r.multi ? 'TEXTAREA' : 'INPUT';
       if (el && el.tagName !== tag && el !== document.activeElement) { el.remove(); el = null; }
       old.delete(r.key);
       if (!el) {
         el = document.createElement(tag.toLowerCase());
         el.dataset.key = r.key;
-        if (r.note) el.className = 'ed-note';
+        if (r.handle) { el.className = 'ed-split'; el.title = '끌어서 마디 나누는 위치 옮기기 · 두 번 누르면 자동 위치로'; bindSplit(el); }
+        else if (r.note) el.className = 'ed-note';
         else if (r.button) { el.type = 'button'; el.textContent = r.button; el.className = 'ed-btn'; }
         else { el.className = 'ed'; el.spellcheck = false; el.autocomplete = 'off'; bindEd(el); }
         layer.append(el);
       }
       el._r = r;
+      if (r.handle) { if (!el._drag) Object.assign(el.style, { left: (r.x - 6) + 'px', top: r.y + 'px', height: r.h + 'px' }); return; }
       if (r.note) { el.textContent = r.note; Object.assign(el.style, { left: r.x + 'px', top: (r.y - 4) + 'px' }); return; }
       if (r.button) { Object.assign(el.style, { left: r.x + 'px', top: (r.y - 2) + 'px' }); return; }
       el.classList.toggle('ecell', !!r.cell); el.classList.toggle('equiet', !!r.quiet);
       el.placeholder = r.hint || '';
       Object.assign(el.style, { fontSize: r.fs + 'px', fontWeight: r.bold ? 'bold' : 'normal', textAlign: r.align === 'center' ? 'center' : r.align === 'right' ? 'right' : 'left', lineHeight: r.multi ? (r.lh || r.fs * 1.6) + 'px' : Math.round(r.fs * 1.45) + 'px' });
       geom(el);
-      if (el !== document.activeElement) { const v = getPath(r.key); el.value = v == null ? '' : v; }
+      if (el !== document.activeElement) { const v = getPath(r.key); el.value = v == null ? '' : (r.multi ? v : String(v).replace(/\n/g, BR)); }
     });
     old.forEach(el => { if (el !== document.activeElement) el.remove(); });
+  }
+  // 시편 첫째·둘째 마디 사이 세로줄 끌기
+  function bindSplit(el) {
+    let raf = 0;
+    const pageX = e => { const L = el.parentNode.getBoundingClientRect(); return (e.clientX - L.left) * 794 / L.width; };
+    el.addEventListener('pointerdown', e => { e.preventDefault(); el.setPointerCapture(e.pointerId); el._drag = true; el.classList.add('drag'); });
+    el.addEventListener('pointermove', e => {
+      if (!el._drag) return;
+      const r = el._r;
+      const x = Math.min(r.max, Math.max(r.min, pageX(e)));
+      el.style.left = (x - 6) + 'px';
+      S.psalm.splitX = x - 38 + 0.9 * 8;   // 세로줄 x → 둘째 마디 시작 x (악보 좌표)
+      if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderPages(); });
+    });
+    const end = () => { if (!el._drag) return; el._drag = false; el.classList.remove('drag'); save(); renderPages(); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    el.addEventListener('dblclick', () => { S.psalm.splitX = null; save(); renderPages(); });
+  }
+
+  // Shift+Enter = 그 자리에서 줄바꿈 (입력칸에는 ↵로 보임)
+  const BR = '↵';
+  function insertBreak(el) {
+    const a = el.selectionStart, b = el.selectionEnd;
+    el.value = el.value.slice(0, a).replace(/\s+$/, '') + BR + el.value.slice(b).replace(/^\s+/, '');
+    const pos = el.value.indexOf(BR, Math.max(0, a - 1)) + 1;
+    el.setSelectionRange(pos, pos);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
   }
   const navList = () => regionsAll.filter(r => !r.button && !r.note);
   function focusKey(key) {
@@ -576,13 +608,14 @@
         if (nx) setTimeout(() => focusKey(nx.key), 0);
         return;
       }
-      setPath(r.key, r.cell ? v.trim() : v);
+      setPath(r.key, r.cell ? v.trim() : r.multi ? v : v.replace(/↵/g, '\n'));
       panelDirty = true; changed();
     });
     el.addEventListener('keydown', e => {
       if (e.isComposing) return;
       const r = el._r;
       const go = n => { if (n) { e.preventDefault(); focusKey(n.key); } };
+      if (e.key === 'Enter' && e.shiftKey && !r.multi && !r.cell) { e.preventDefault(); insertBreak(el); return; }
       if (e.key === 'Tab') go(neighbor(r, e.shiftKey ? -1 : 1, false));
       else if (e.key === 'Enter' && !(r.multi && !e.ctrlKey && !e.metaKey)) go(neighbor(r, 1, false));
       else if (e.key === 'Escape') el.blur();

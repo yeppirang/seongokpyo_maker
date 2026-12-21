@@ -511,11 +511,14 @@
     const leadOf = r => String(rows[r].lead || '').trim();
     const leadW = leadIdx < 0 ? 0 : Math.max(0, ...rows.map((_, r) => leadOf(r) ? textW(leadOf(r), fs) + fs * 0.12 : 0));
     const lw = cad.map(c => Math.max(0, ...rows.map((_, r) => textW(lyricOf(c, r), fsOf(c)))));
+    // 두 음절 이상 든 칸은 음표 왼쪽에 맞춰 오른쪽으로만 길어지게
+    const nLetters = t => [...t].filter(ch => /[\p{L}\p{N}]/u.test(ch)).length;
+    const multi = cad.map(c => !c.leftText && rows.some((_, r) => nLetters(lyricOf(c, r)) > 1));
     const hwOf = c => G[DUR[c.dur].head].x2 * sp;
     // leadMode 'end': 이어지는 앞음절을 낭송 마디 끝(세로줄 바로 앞)에 오른쪽 정렬 — 낭송음으로 부른다는 게 보이게
     const leadAtEnd = tone.leadMode === 'end';
-    const extL = i => cad[i].leftText ? -0.1 * sp : hwOf(cad[i]) / 2 - lw[i] / 2 - (i === leadIdx && !leadAtEnd ? leadW : 0);
-    const extR = i => cad[i].leftText ? lw[i] - 0.1 * sp : hwOf(cad[i]) / 2 + lw[i] / 2;
+    const extL = i => (cad[i].leftText || multi[i]) ? -0.1 * sp - (i === leadIdx && !leadAtEnd ? leadW : 0) : hwOf(cad[i]) / 2 - lw[i] / 2 - (i === leadIdx && !leadAtEnd ? leadW : 0);
+    const extR = i => (cad[i].leftText || multi[i]) ? lw[i] - 0.1 * sp : hwOf(cad[i]) / 2 + lw[i] / 2;
     const gaps = [0];
     for (let i = 1; i < cad.length; i++) {
       const a = cad[i - 1];
@@ -548,7 +551,9 @@
     const texts = rows.map(r => recites.map((_, k) => String(colText(r, k) || '').trim()));
     const breveSpace = breveW + 1.0 * sp, colBar = 1.8 * sp;
     const avail = Math.max(60, recLimit - xb);
-    const colNat = size => recites.map((_, k) => Math.max(breveSpace, ...texts.map(tr => textW(tr[k], size)) ) + 0.6 * sp);
+    // Shift+Enter로 넣은 줄바꿈(\n)은 그 자리에서 줄을 바꿈
+    const lineW = (t, sz) => Math.max(0, ...t.split('\n').map(l => textW(l.trim(), sz)));
+    const colNat = size => recites.map((_, k) => Math.max(breveSpace, ...texts.map(tr => lineW(tr[k], size)) ) + 0.6 * sp);
     const sum = a => a.reduce((x, y) => x + y, 0) + colBar * (K - 1);
     let size = recFs, colW = colNat(size);
     const natW = colW.slice();
@@ -565,13 +570,25 @@
     size = recFs * Math.max(0.9, fitAll);
     const colX = [xb];
     for (let k = 1; k < K; k++) colX.push(colX[k - 1] + colW[k - 1] + colBar);
-    const meta = { xb, recLimit, natW, colBar };
+    const meta = { xb, recLimit, natW, colBar, barX: K > 1 ? colX[1] - colBar / 2 : null, minCol: breveSpace };
+    const layoutText = (t, sz, w) => {
+      const parts = t.split('\n').map(x => x.trim());
+      const out = [];
+      parts.forEach((p, pi) => {
+        if (!p && pi > 0) return;
+        const ls = pi === 0 ? wrapLines(p, sz, w, sz) : wrapLines(p, sz, w - sz, 0);
+        out.push(...ls);
+      });
+      return out.length ? out : [''];
+    };
     const rowsL = texts.map(tr => tr.map((t, k) => {
       const w = colW[k] - 0.6 * sp;
-      if (textW(t, size) <= w) return { lines: [t], size };
-      // 두 줄까지: 두 줄에 안 들어가면 그 칸만 글자를 더 줄임
-      let sz = size, ls = wrapLines(t, sz, w, sz);
-      while (ls.length > 2 && sz > recFs * 0.72) { sz -= 0.5; ls = wrapLines(t, sz, w, sz); }
+      const forced = t.split('\n').filter(x => x.trim()).length;
+      if (forced <= 1 && textW(t, size) <= w) return { lines: [t], size };
+      // 두 줄까지(직접 줄바꿈한 만큼은 허용): 넘치면 그 칸만 글자를 더 줄임
+      let sz = size, ls = layoutText(t, sz, w);
+      const maxL = Math.max(2, forced);
+      while (ls.length > maxL && sz > recFs * 0.72) { sz -= 0.5; ls = layoutText(t, sz, w); }
       return { lines: ls, size: sz };
     }));
 
@@ -620,15 +637,17 @@
         c.lines.forEach((ln, li) => P.text(ln, colX[k] - 0.15 * sp + (li ? c.size : 0), ly + li * c.size * 1.3, c.size, 'start'));
         extra = Math.max(extra, (c.lines.length - 1) * c.size * 1.3);
       });
-      placed.forEach(n => {
+      placed.forEach((n, i) => {
         const t = lyricOf(n, ri);
         if (!t) return;
         if (n.leftText) P.text(t, n.x - 0.1 * sp, ly, size, 'start');
+        else if (multi[i]) P.text(t, n.x - 0.1 * sp, ly, fs, 'start');
         else P.text(t, n.x + n.hw / 2, ly, fs, 'middle');
       });
       if (leadIdx >= 0 && leadOf(ri)) {
         const n = placed[leadIdx], t = lyricOf(n, ri);
         if (leadAtEnd) P.text(leadOf(ri), leadEnd, ly, fs, 'end');
+        else if (multi[leadIdx]) P.text(leadOf(ri), n.x - 0.1 * sp - fs * 0.12, ly, fs, 'end');
         else P.text(leadOf(ri), n.x + n.hw / 2 - textW(t, fs) / 2 - fs * 0.12, ly, fs, 'end');
       }
       if (opt.collect && r.path) {
@@ -641,13 +660,14 @@
             C.push({ key: r.path + '.lead', x: right, y: ly, w: Math.max(fs * 2.2, textW(leadOf(ri), fs) + 6), fs, align: 'right', cell: true, group: grp, hint: '이어짐', quiet: true });
           }
           const nb = vis[vi + 1] ? vis[vi + 1].n.x : n.x + 2.5 * sp, pb = vi > 0 ? vis[vi - 1].n.x : n.x - 2.5 * sp;
-          if (n.leftText) C.push({ key: r.path + '.cells.' + n.cell, x: n.x - 0.1 * sp, y: ly, w: Math.max(fs * 2, nb - n.x - 0.4 * sp), fs: size, align: 'left', cell: true, group: grp });
+          if (n.leftText || multi[i]) C.push({ key: r.path + '.cells.' + n.cell, x: n.x - 0.1 * sp, y: ly, w: Math.max(fs * 2, nb - n.x - 0.4 * sp), fs: n.leftText ? size : fs, align: 'left', cell: true, group: grp });
           else C.push({ key: r.path + '.cells.' + n.cell, x: n.x + n.hw / 2, y: ly, w: Math.max(fs * 1.1, Math.min(n.x - pb, nb - n.x) - 2), fs, align: 'center', cell: true, group: grp });
         });
       }
       ly += rowPitch + extra;
     });
     const H = ly - rowPitch + fs * 0.7;
+    meta.top = top;
     return { svg: wrapSvg(P, W, H), body: `<g fill="#000">${P.out.join('')}</g>`, width: W, height: H, meta };
   }
 

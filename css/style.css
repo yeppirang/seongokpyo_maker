@@ -149,3 +149,9 @@ button:disabled { opacity: .6; cursor: progress; }
 .missa-banner { font-size: 12px; color: #3b5b8c; text-align: center; margin: 0 0 8px; }
 .missa-banner button { font-size: 12px; padding: 2px 8px; margin-left: 6px; }
 .ed-note { position: absolute; font-size: 12px; color: #3b5b8c; background: #eef3fb; border-radius: 4px; padding: 1px 6px; white-space: nowrap; pointer-events: none; }
+
+.ed-split { position: absolute; width: 12px; cursor: col-resize; touch-action: none; z-index: 2; }
+.ed-split::after { content: ''; position: absolute; left: 5px; top: 0; bottom: 0; border-left: 2px dashed transparent; }
+.ed-split:hover::after, .ed-split.drag::after { border-left-color: #3b5b8c; }
+.ed-split::before { content: '⇔'; position: absolute; top: -16px; left: -4px; font-size: 12px; color: #3b5b8c; opacity: .45; }
+.ed-split:hover::before, .ed-split.drag::before { opacity: 1; }
