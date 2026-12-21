@@ -11,6 +11,7 @@
 <header class="topbar">
   <div class="brand">선곡표 만들기</div>
   <label class="tb">날짜 <input id="tb-date" type="date"></label>
+  <button id="btn-missa" title="굿뉴스 매일미사 내용으로 채우기">매일미사 불러오기</button>
   <label class="tb">전례색 <select id="tb-color"><option>백</option><option>녹</option><option>자</option><option>홍</option><option>장미</option><option value="">없음</option></select></label>
   <div class="actions">
     <button id="btn-pdf" class="primary" title="1쪽+화답송 2쪽짜리 PDF 바로 저장">PDF 저장</button>
@@ -30,13 +31,36 @@
   <aside id="editor" class="editor"></aside>
   <section id="preview" class="preview">
     <div id="status" class="status"></div>
+    <div id="missa-banner" class="missa-banner" hidden></div>
     <div class="howto">페이지 위 글자나 음표 아래 칸을 눌러 바로 입력하세요. 스페이스 = 다음 칸, Enter/Tab = 다음 항목. 낭송 칸에 한 줄 전체를 쓰고 나가면 음표 칸에 자동으로 나눠져요.</div>
     <div id="pages"></div>
   </section>
 </main>
+<dialog id="missa-dlg">
+  <form method="dialog" class="dlg">
+    <h3>굿뉴스 매일미사에서 불러오기</h3>
+    <ol>
+      <li><a id="missa-link" href="#" target="_blank" rel="noopener">매일미사 열기 ↗</a> (새 탭)</li>
+      <li>그 페이지에서 <b>전체 선택</b>(Ctrl+A, 맥은 ⌘+A) → <b>복사</b></li>
+      <li>아래 칸에 <b>붙여넣기</b> → [채우기]</li>
+    </ol>
+    <p class="hint">미사가 여러 대인 날(성탄 등)은 첫 번째 미사가 들어가요. 다른 미사를 쓰려면 그 미사 부분만 복사해서 붙여넣으세요.</p>
+    <textarea id="missa-text" rows="7" placeholder="매일미사 페이지 내용을 여기에 붙여넣기"></textarea>
+    <div id="missa-sum" class="missa-sum"></div>
+    <div class="missa-opts">
+      <label><input type="checkbox" id="mo-basic" checked> 날짜·축일·독서</label>
+      <label><input type="checkbox" id="mo-psalm" checked> 화답송 시편 (기존 절을 바꿈)</label>
+      <label><input type="checkbox" id="mo-al" checked> 복음환호송</label>
+      <label><input type="checkbox" id="mo-gospel" checked> 복음</label>
+      <label><input type="checkbox" id="mo-comm" checked> 영성체송</label>
+    </div>
+    <div class="btnrow"><button id="missa-apply" class="primary" value="apply">채우기</button><button value="cancel">닫기</button></div>
+  </form>
+</dialog>
 <script src="js/glyphs.js"></script>
 <script src="js/music.js"></script>
 <script src="js/page.js"></script>
+<script src="js/missa.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

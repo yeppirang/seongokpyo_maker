@@ -523,17 +523,19 @@
     const old = new Map([...layer.children].map(el => [el.dataset.key, el]));
     regions.forEach(r => {
       let el = old.get(r.key);
-      const tag = r.button ? 'BUTTON' : r.multi ? 'TEXTAREA' : 'INPUT';
+      const tag = r.note ? 'DIV' : r.button ? 'BUTTON' : r.multi ? 'TEXTAREA' : 'INPUT';
       if (el && el.tagName !== tag && el !== document.activeElement) { el.remove(); el = null; }
       old.delete(r.key);
       if (!el) {
         el = document.createElement(tag.toLowerCase());
         el.dataset.key = r.key;
-        if (r.button) { el.type = 'button'; el.textContent = r.button; el.className = 'ed-btn'; }
+        if (r.note) el.className = 'ed-note';
+        else if (r.button) { el.type = 'button'; el.textContent = r.button; el.className = 'ed-btn'; }
         else { el.className = 'ed'; el.spellcheck = false; el.autocomplete = 'off'; bindEd(el); }
         layer.append(el);
       }
       el._r = r;
+      if (r.note) { el.textContent = r.note; Object.assign(el.style, { left: r.x + 'px', top: (r.y - 4) + 'px' }); return; }
       if (r.button) { Object.assign(el.style, { left: r.x + 'px', top: (r.y - 2) + 'px' }); return; }
       el.classList.toggle('ecell', !!r.cell); el.classList.toggle('equiet', !!r.quiet);
       el.placeholder = r.hint || '';
@@ -543,7 +545,7 @@
     });
     old.forEach(el => { if (el !== document.activeElement) el.remove(); });
   }
-  const navList = () => regionsAll.filter(r => !r.button);
+  const navList = () => regionsAll.filter(r => !r.button && !r.note);
   function focusKey(key) {
     const el = document.querySelector(`.edit-layer [data-key="${CSS.escape(key)}"]`);
     if (el) { el.focus(); if (el.select) el.select(); }
@@ -657,6 +659,48 @@
     }
   }
 
+  /* ================= 매일미사 불러오기 ================= */
+  function openMissa() {
+    const d = S.date || new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+    $('#missa-link').href = Missa.URL_OF(d);
+    $('#missa-link').textContent = fmtDate(d).full + ' 매일미사 열기 ↗';
+    $('#missa-text').value = ''; $('#missa-sum').textContent = '';
+    $('#missa-dlg').showModal();
+  }
+  function summarize(R) {
+    const out = [];
+    if (R.date) out.push('날짜 ' + R.date + (R.liturgy ? ' · ' + R.liturgy : ''));
+    if (R.reading1) out.push('제1독서 ' + R.reading1 + (R.reading2 ? ' · 제2독서 ' + R.reading2 : ''));
+    if (R.verses) out.push('화답송 ' + (R.psalmRef || '') + ' — ' + R.verses.length + '절' + (R.refrainText ? ' · 후렴 “' + R.refrainText + '”' : ''));
+    if (R.alleluia) out.push('복음환호송 ✓');
+    if (R.gospelRef) out.push('복음 ' + R.gospelRef + (R.gospel ? ' (' + R.gospel.length + '자)' : ''));
+    if (R.commText) out.push('영성체송 ' + (R.commRef || '') + ' ✓');
+    return out.length ? out.join('\n') : '아직 알아본 내용이 없어요. 매일미사 페이지 전체를 붙여넣었는지 확인하세요.';
+  }
+  function applyMissa(R) {
+    const on = id => $('#' + id).checked;
+    if (on('mo-basic')) {
+      if (R.date) S.date = R.date;
+      if (R.color) S.color = R.color;
+      if (R.feast) S.feast = R.feast;
+      if (R.liturgy) S.liturgy = R.liturgy;
+      if (R.reading1 != null) S.reading1 = R.reading1;
+      if (R.reading2 != null) S.reading2 = R.reading2;
+    }
+    if (on('mo-psalm') && R.verses && R.verses.length) {
+      S.psalm.verses = R.verses.map(([a, b]) => ({ a: tidy(autoPsalmA(a)), b: b ? tidy(autoPsalmB(b)) : newVerse().b }));
+      if (R.psalmRef) S.psalm.ref = R.psalmRef;
+      if (R.refrainText) {
+        if (R.refrainText !== S.psalm.refrainText) S.psalm.refrain = Array(48).fill('');
+        S.psalm.refrainText = R.refrainText;
+      }
+    }
+    if (on('mo-al') && R.alleluia) S.alleluia.lines = [tidy(autoAlleluia(R.alleluia[0], 0)), tidy(autoAlleluia(R.alleluia[1] || '', 1))];
+    if (on('mo-gospel')) { if (R.gospelRef) S.gospelRef = R.gospelRef; if (R.gospel) S.gospel = R.gospel; }
+    if (on('mo-comm') && R.commText) { S.commRef = R.commRef || ''; S.commText = R.commText; }
+    buildEditor(); changed(); renderPages();
+  }
+
   /* ================= 시작 ================= */
   function init() {
     buildEditor();
@@ -684,7 +728,19 @@
     try { if (localStorage.getItem(STORE_KEY + '-panel') === '1') document.body.classList.add('panel-open'); } catch (e) {}
     const td = $('#tb-date'), tc = $('#tb-color');
     td.value = S.date || ''; tc.value = S.color || '';
-    td.addEventListener('change', () => { S.date = td.value; buildEditor(); changed(); });
+    td.addEventListener('change', () => {
+      S.date = td.value; buildEditor(); changed();
+      const b = $('#missa-banner');
+      b.innerHTML = ''; b.append(fmtDate(S.date).full + ' 미사 내용을 굿뉴스 매일미사에서 가져올까요?', h('button', { type: 'button', onclick: openMissa }, '불러오기'));
+      b.hidden = false;
+    });
+    $('#btn-missa').addEventListener('click', openMissa);
+    $('#missa-text').addEventListener('input', () => { $('#missa-sum').textContent = summarize(Missa.parse($('#missa-text').value)); });
+    $('#missa-apply').addEventListener('click', e => {
+      const R = Missa.parse($('#missa-text').value);
+      if (!R.reading1 && !R.gospel && !R.verses) { e.preventDefault(); $('#missa-sum').textContent = summarize(R); return; }
+      applyMissa(R); $('#missa-banner').hidden = true;
+    });
     tc.addEventListener('change', () => { S.color = tc.value; buildEditor(); changed(); });
     document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
       document.body.dataset.tab = b.dataset.tab;

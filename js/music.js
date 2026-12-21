@@ -570,8 +570,8 @@
       const w = colW[k] - 0.6 * sp;
       if (textW(t, size) <= w) return { lines: [t], size };
       // 두 줄까지: 두 줄에 안 들어가면 그 칸만 글자를 더 줄임
-      let sz = size, ls = wrapLines(t, sz, w);
-      while (ls.length > 2 && sz > recFs * 0.72) { sz -= 0.5; ls = wrapLines(t, sz, w); }
+      let sz = size, ls = wrapLines(t, sz, w, sz);
+      while (ls.length > 2 && sz > recFs * 0.72) { sz -= 0.5; ls = wrapLines(t, sz, w, sz); }
       return { lines: ls, size: sz };
     }));
 
@@ -616,7 +616,8 @@
       let nl = 1;
       let extra = 0;
       rowsL[ri].forEach((c, k) => {
-        c.lines.forEach((ln, li) => P.text(ln, colX[k] - 0.15 * sp, ly + li * c.size * 1.3, c.size, 'start'));
+        // 둘째 줄부터 한 글자 들여쓰기 (이어지는 줄이라는 표시)
+        c.lines.forEach((ln, li) => P.text(ln, colX[k] - 0.15 * sp + (li ? c.size : 0), ly + li * c.size * 1.3, c.size, 'start'));
         extra = Math.max(extra, (c.lines.length - 1) * c.size * 1.3);
       });
       placed.forEach(n => {
@@ -650,12 +651,13 @@
     return { svg: wrapSvg(P, W, H), body: `<g fill="#000">${P.out.join('')}</g>`, width: W, height: H, meta };
   }
 
-  function wrapLines(txt, size, width) {
+  function wrapLines(txt, size, width, indent) {
     const words = txt.split(/\s+/).filter(Boolean);
     const out = []; let cur = '';
     words.forEach(w => {
       const t = cur ? cur + ' ' + w : w;
-      if (cur && textW(t, size) > width) { out.push(cur); cur = w; } else cur = t;
+      const lim = out.length ? width - (indent || 0) : width;
+      if (cur && textW(t, size) > lim) { out.push(cur); cur = w; } else cur = t;
     });
     if (cur || !out.length) out.push(cur);
     return out;

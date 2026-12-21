@@ -217,6 +217,7 @@
       const baseSet = new Set(M.REFRAIN.baseStarts);
       const hints = M.REFRAIN.deg.map((d, k) => baseSet.has(k) ? M.SOLFA[d] : '·');
       const rf = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single', keyPrefix: 'psalm.refrain.', hints });
+      if (P.refrainText) regs.push({ key: '__refrainNote', note: '후렴 가사: ' + P.refrainText + '  (칸에 나눠 입력)', x: ML, y: y + 2, fs: 12 });
       s += place(rf, ML, y, regs); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
       const rows = P.verses;
       if (rows.length) {

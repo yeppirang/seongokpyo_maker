@@ -136,3 +136,16 @@ button:disabled { opacity: .6; cursor: progress; }
   .page { box-shadow: none !important; margin: 0; width: 210mm; break-after: page; }
   .page:last-child { break-after: auto; }
 }
+
+/* 매일미사 불러오기 */
+#missa-dlg { border: 0; border-radius: 12px; padding: 0; width: min(560px, 94vw); box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+#missa-dlg::backdrop { background: rgba(20,25,35,.35); }
+.dlg { padding: 16px 18px; }
+.dlg h3 { margin: 0 0 8px; font-size: 16px; }
+.dlg ol { margin: 0 0 6px; padding-left: 20px; line-height: 1.7; }
+.dlg textarea { width: 100%; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; font-size: 13px; }
+.missa-sum { font-size: 12px; color: #3b5b8c; margin: 6px 0; white-space: pre-line; min-height: 16px; }
+.missa-opts { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin: 6px 0; }
+.missa-banner { font-size: 12px; color: #3b5b8c; text-align: center; margin: 0 0 8px; }
+.missa-banner button { font-size: 12px; padding: 2px 8px; margin-left: 6px; }
+.ed-note { position: absolute; font-size: 12px; color: #3b5b8c; background: #eef3fb; border-radius: 4px; padding: 1px 6px; white-space: nowrap; pointer-events: none; }
