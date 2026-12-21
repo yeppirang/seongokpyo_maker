@@ -520,7 +520,7 @@
     for (let i = 1; i < cad.length; i++) {
       const a = cad[i - 1];
       const barX = a.barAfter ? (1.3 + BAR_W[a.barAfter]) * sp : 0;
-      let ideal = noteSpace(a.dur) * sp * (opt.cadScale || 1.25) + barX;
+      let ideal = Math.max(noteSpace(a.dur) * sp * (opt.cadScale || 1.25), barX ? hwOf(a) + 1.0 * sp : 0) + barX;
       let need = 0;
       if (lw[i] > 0) {
         let j = i - 1;
@@ -531,7 +531,7 @@
       gaps.push(Math.max(ideal, need));
     }
     const L = cad.length - 1;
-    const tail = Math.max(noteSpace(cad[L].dur) * sp * (opt.cadScale || 1.25) * 0.9, extR(L) + 0.8 * sp) + BAR_W[tone.endBar || 'single'] * sp;
+    const tail = Math.max(noteSpace(cad[L].dur) * sp * (opt.cadScale || 1.25) * 0.9, extR(L) + 0.8 * sp) + BAR_W[tone.endBar || 'single'] * sp + (opt.tailPad || 0);
     const cadW = gaps.reduce((a, b) => a + b, 0) + tail;
     const xEnd = W - 1;
     const xc = xEnd - cadW;                        // 첫 종지 음표
@@ -541,15 +541,25 @@
     const recLimit = (leadAtEnd && leadW ? leadEnd - leadW - fs * 0.6 : xc + Math.min(0, extL(0)) - gapL - cadBar); // 낭송 텍스트 오른쪽 한계
 
     // 낭송 칸(마디) — 화음이 바뀌는 곳마다 하나
-    const recites = Array.isArray(tone.recite) ? tone.recite : [tone.recite];
+    // 칸: 숫자 = 브레베 낭송, 객체 = 늘임표 음 등 (그 음 아래 글자는 칸 왼쪽부터)
+    const recites = (Array.isArray(tone.recite) ? tone.recite : [tone.recite]).map(r => typeof r === 'number' ? { deg: r, dur: 'breve' } : r);
     const K = recites.length;
-    const texts = rows.map(r => recites.map((_, k) => String((k === 0 ? r.rec : r['rec' + (k + 1)]) || '').trim()));
+    const colText = (r, k) => recites[k].cell != null ? r.cells[recites[k].cell] : (k === 0 ? r.rec : r['rec' + (k + 1)]);
+    const texts = rows.map(r => recites.map((_, k) => String(colText(r, k) || '').trim()));
     const breveSpace = breveW + 1.0 * sp, colBar = 1.8 * sp;
     const avail = Math.max(60, recLimit - xb);
     const colNat = size => recites.map((_, k) => Math.max(breveSpace, ...texts.map(tr => textW(tr[k], size)) ) + 0.6 * sp);
     const sum = a => a.reduce((x, y) => x + y, 0) + colBar * (K - 1);
     let size = recFs, colW = colNat(size), wrapMode = false;
-    if (sum(colW) > avail) {
+    const natW = colW.slice();
+    if (opt.forceCols && K > 1) {
+      // 다른 단과 세로줄 위치를 맞추기 위해 칸 시작 위치 고정
+      const xs = [xb].concat(opt.forceCols);
+      colW = xs.map((x, k) => (k < K - 1 ? xs[k + 1] - colBar : recLimit) - x);
+      const fit = Math.min(1, ...colW.map((w, k) => (w - 0.6 * sp) / Math.max(1, natW[k] - 0.6 * sp)));
+      size = recFs * Math.max(0.76, fit);
+      if (fit < 0.76) { size = recFs * 0.85; wrapMode = true; }
+    } else if (sum(colW) > avail) {
       size = Math.max(recFs * 0.76, recFs * avail / sum(colW));
       colW = colNat(size);
       if (sum(colW) > avail) {
@@ -560,6 +570,7 @@
     }
     const colX = [xb];
     for (let k = 1; k < K; k++) colX.push(colX[k - 1] + colW[k - 1] + colBar);
+    const meta = { xb, recLimit, natW, colBar };
     const rowsL = texts.map(tr => tr.map((t, k) => wrapMode ? wrapLines(t, size, colW[k] - 0.6 * sp) : [t]));
 
     const P = new Pen(sp);
@@ -568,7 +579,7 @@
     drawStaff(P, top, 0, xEnd);
     drawHeader(P, top, 0, tone.key, false);
     // 브레베 (낭송)
-    const notes = recites.map((d, k) => ({ x: colX[k], step: tStep + d, dur: 'breve' }));
+    const notes = recites.map((c, k) => ({ x: colX[k], step: tStep + c.deg, dur: c.dur, fermata: c.fermata }));
     for (let k = 1; k < K; k++) drawBar(P, top, colX[k] - colBar / 2, 'single');
     if (tone.barBeforeCad) drawBar(P, top, cadBarX, 'single');
     let x = xc;
@@ -618,7 +629,7 @@
       }
       if (opt.collect && r.path) {
         const C = opt.collect, grp = r.path;
-        recites.forEach((_, k) => C.push({ key: r.path + (k === 0 ? '.rec' : '.rec' + (k + 1)), x: colX[k] - 0.15 * sp, y: ly, w: colW[k] - 0.2 * sp, fs: size, align: 'left', auto: r.path, autoKind: r.autoKind }));
+        recites.forEach((c, k) => C.push({ key: r.path + (c.cell != null ? '.cells.' + c.cell : k === 0 ? '.rec' : '.rec' + (k + 1)), x: colX[k] - 0.15 * sp, y: ly, w: colW[k] - 0.2 * sp, fs: size, align: 'left', auto: k === 0 ? r.path : null, autoKind: r.autoKind }));
         const vis = placed.map((n, i) => ({ n, i })).filter(({ n }) => n.cell != null && !(n.onlyLastRow && ri !== lastRow) && !(n.notLastRow && ri === lastRow && rows.length > 1));
         vis.forEach(({ n, i }, vi) => {
           if (i === leadIdx) {
@@ -633,7 +644,7 @@
       ly += rowPitch + (nl - 1) * lineH;
     });
     const H = ly - rowPitch + fs * 0.7;
-    return { svg: wrapSvg(P, W, H), body: `<g fill="#000">${P.out.join('')}</g>`, width: W, height: H };
+    return { svg: wrapSvg(P, W, H), body: `<g fill="#000">${P.out.join('')}</g>`, width: W, height: H, meta };
   }
 
   function wrapLines(txt, size, width) {
@@ -670,16 +681,17 @@
       ]
     };
     const B = {
-      key, centerDeg: -0.5, recite: 0, barBeforeCad: true, leadTo: 1, endBar: 'single',
+      // 원본: 낭송 마디 | 늘임표 마디(라2 늘임표 … 시. 라) | 라 도# 시 | 라2.
+      key, centerDeg: -0.5, recite: [0, { deg: 0, dur: 8, fermata: true, cell: 0 }], leadTo: 1, endBar: 'single',
       cadence: [
-        { deg: 0, dur: 8, cell: 0, fermata: true, leftText: true }, { deg: 1, dur: 3, cell: 1 }, { deg: 0, dur: 1, cell: 2, barAfter: 'single' },
+        { deg: 1, dur: 3, cell: 1 }, { deg: 0, dur: 1, cell: 2, barAfter: 'single' },
         { deg: 0, dur: 4, cell: 3 }, { deg: 2, dur: 4, cell: 4 }, { deg: 1, dur: 4, cell: 5, barAfter: 'single' },
         { deg: 0, dur: 12, cell: 6 }
       ]
     };
     if (modulate) {
       // 원본처럼: 1,2,3… 괄호 + 도돌이표로 끝. 마지막 절 끝음절은 아랫단 '마지막 절' 마디에
-      B.cadence[6].volta = { label: '1, 2, 3, …', toEnd: true, closed: true };
+      B.cadence[5].volta = { label: '1, 2, 3, …', toEnd: true, closed: true };
       B.endBar = 'repeat';
     }
     return { A, B };

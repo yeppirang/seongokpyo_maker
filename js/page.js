@@ -223,8 +223,17 @@
         nRows = rows.length * 2;
         const Tn = M.psalmTones(P.key, P.modulate);
         const co = { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3, rowF };
-        const A = withRegions(op => M.renderChant(Tn.A, rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells, path: `psalm.verses.${i}.a`, autoKind: 'pa' })), op), Object.assign({ numbers: P.numbers }, co));
-        const B = withRegions(op => M.renderChant(Tn.B, rows.map((v, i) => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells, path: `psalm.verses.${i}.b`, autoKind: 'pb' })), op), co);
+        const rowsA = rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells, path: `psalm.verses.${i}.a`, autoKind: 'pa' }));
+        const rowsB = rows.map((v, i) => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells, path: `psalm.verses.${i}.b`, autoKind: 'pb' }));
+        // 앞줄·뒷줄 둘째 마디 시작(세로줄)을 같은 위치에 — 원본처럼 마디 나뉨이 비슷하게
+        const A0 = M.renderChant(Tn.A, rowsA, Object.assign({ numbers: P.numbers }, co)).meta;
+        const B0 = M.renderChant(Tn.B, rowsB, co).meta;
+        const lo = Math.max(A0.xb + A0.natW[0], B0.xb + B0.natW[0]) + A0.colBar;
+        const hi = Math.min(A0.recLimit - A0.natW[1], B0.recLimit - B0.natW[1]);
+        const mid = A0.xb + (Math.min(A0.recLimit, B0.recLimit) - A0.xb) * 0.5;
+        const x2 = lo <= hi ? Math.min(hi, Math.max(lo, mid)) : (lo + hi) / 2;
+        const A = withRegions(op => M.renderChant(Tn.A, rowsA, op), Object.assign({ numbers: P.numbers, forceCols: [x2], tailPad: P.modulate ? 13.6 : 0 }, co));
+        const B = withRegions(op => M.renderChant(Tn.B, rowsB, op), Object.assign({ forceCols: [x2] }, co));
         y += 8 + g; s += place(A, ML, y, regs); y += A.height;
         y += g * 0.7; s += place(B, ML, y, regs); y += B.height;
         regs.push({ key: '__addVerse', x: ML + CW - 90, y: y - 4, w: 90, fs: 12, button: '+ 절 추가' });
