@@ -240,17 +240,20 @@
           const w1 = Math.max(A0.natW[0], B0.natW[0]), w2 = Math.max(A0.natW[1], B0.natW[1]);
           x2 = A0.xb + R * Math.min(0.7, Math.max(0.3, w1 / (w1 + w2)));
         }
-        // 손으로 옮긴 세로줄 위치(psalm.splitX)가 있으면 그걸 사용
+        // 앞줄·뒷줄 세로줄은 따로 끌어서 옮길 수 있음 (psalm.splitA / splitB, 없으면 자동으로 맞춘 위치)
         // 끌 수 있는 범위: 양쪽 마디 글이 반 정도(두 줄)는 들어갈 만큼
-        const xMin = Math.max(A0.xb + Math.max(A0.minCol, A0.natW[0] * 0.55), B0.xb + Math.max(B0.minCol, B0.natW[0] * 0.55)) + A0.colBar;
-        const xMax = Math.max(xMin, Math.min(A0.recLimit - Math.max(A0.minCol, A0.natW[1] * 0.55), B0.recLimit - Math.max(B0.minCol, B0.natW[1] * 0.55)));
-        if (P.splitX != null) x2 = Math.min(xMax, Math.max(xMin, P.splitX));
-        const A = withRegions(op => M.renderChant(Tn.A, rowsA, op), Object.assign({ numbers: P.numbers, forceCols: [x2], tailPad: P.modulate ? 13.6 : 0 }, co));
-        const B = withRegions(op => M.renderChant(Tn.B, rowsB, op), Object.assign({ forceCols: [x2] }, co));
+        const rng = M0 => { const lo = M0.xb + Math.max(M0.minCol, M0.natW[0] * 0.55) + M0.colBar; return [lo, Math.max(lo, M0.recLimit - Math.max(M0.minCol, M0.natW[1] * 0.55))]; };
+        const [aMin, aMax] = rng(A0), [bMin, bMax] = rng(B0);
+        const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+        const xA = P.splitA != null ? clamp(P.splitA, aMin, aMax) : x2;
+        const xB = P.splitB != null ? clamp(P.splitB, bMin, bMax) : x2;
+        const A = withRegions(op => M.renderChant(Tn.A, rowsA, op), Object.assign({ numbers: P.numbers, forceCols: [xA], tailPad: P.modulate ? 13.6 : 0 }, co));
+        const B = withRegions(op => M.renderChant(Tn.B, rowsB, op), Object.assign({ forceCols: [xB] }, co));
         y += 8 + g; const yA = y; s += place(A, ML, y, regs); y += A.height;
         y += g * 0.7; const yB = y; s += place(B, ML, y, regs); y += B.height;
-        // 첫째·둘째 마디 사이 세로줄 — 끌어서 옮기기
-        if (A.meta.barX != null) regs.push({ key: '__split', handle: true, x: ML + A.meta.barX, y: yA + A.meta.top - 6, h: (yB + B.meta.top + 32 + 6) - (yA + A.meta.top - 6), min: ML + xMin - A0.colBar / 2, max: ML + xMax - A0.colBar / 2 });
+        const cb = A0.colBar / 2;
+        if (A.meta.barX != null) regs.push({ key: '__splitA', handle: true, field: 'splitA', x: ML + A.meta.barX, y: yA + A.meta.top - 6, h: 44, min: ML + aMin - cb, max: ML + aMax - cb });
+        if (B.meta.barX != null) regs.push({ key: '__splitB', handle: true, field: 'splitB', x: ML + B.meta.barX, y: yB + B.meta.top - 6, h: 44, min: ML + bMin - cb, max: ML + bMax - cb });
         regs.push({ key: '__addVerse', x: ML + CW - 90, y: y - 4, w: 90, fs: 12, button: '+ 절 추가' });
         scores.push({ name: '화답송-시편', parts: [A, B] });
         if (P.modulate) {

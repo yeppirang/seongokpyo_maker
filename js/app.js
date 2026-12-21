@@ -156,6 +156,7 @@
     out.alleluia = Object.assign({}, d.alleluia, s.alleluia || {});
     out.psalm = Object.assign({}, d.psalm, s.psalm || {});
     while (out.psalm.refrain.length < 48) out.psalm.refrain.push('');
+    if (out.psalm.splitX != null) { out.psalm.splitA = out.psalm.splitB = out.psalm.splitX; delete out.psalm.splitX; }
     (out.psalm.verses || []).forEach(v => {
       ['a', 'b'].forEach(k => { if (v[k] && v[k].lead == null) v[k].lead = ''; });
       if (v.a && v.a.rec2 == null) { const [x, y] = splitRec(v.a.rec || ''); v.a.rec = x; v.a.rec2 = y; }
@@ -560,12 +561,12 @@
       const r = el._r;
       const x = Math.min(r.max, Math.max(r.min, pageX(e)));
       el.style.left = (x - 6) + 'px';
-      S.psalm.splitX = x - 38 + 0.9 * 8;   // 세로줄 x → 둘째 마디 시작 x (악보 좌표)
+      S.psalm[r.field] = x - 38 + 0.9 * 8;   // 세로줄 x → 둘째 마디 시작 x (악보 좌표)
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderPages(); });
     });
     const end = () => { if (!el._drag) return; el._drag = false; el.classList.remove('drag'); save(); renderPages(); };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    el.addEventListener('dblclick', () => { S.psalm.splitX = null; save(); renderPages(); });
+    el.addEventListener('dblclick', () => { S.psalm[el._r.field] = null; save(); renderPages(); });
   }
 
   // Shift+Enter = 그 자리에서 줄바꿈 (입력칸에는 ↵로 보임)
