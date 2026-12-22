@@ -271,7 +271,7 @@
         // 절마다 삭제 버튼 (왼쪽 여백, 화면에서만)
         rows.forEach((_, i) => {
           const r = regs.find(q => q.key === `psalm.verses.${i}.a.rec`);
-          if (r) regs.push({ key: '__delVerse.' + i, x: 4, y: r.y - 15, w: 22, fs: 12, button: '×', cls: 'del', title: (i + 1) + '절 지우기 (Ctrl/⌘+Z로 되돌리기)' });
+          if (r) regs.push({ key: '__delVerse.' + i, x: r.x - 3 - tw((i + 1) + '.', 13) - 28, y: r.y - 15, w: 22, fs: 12, button: '×', cls: 'del', title: (i + 1) + '절 지우기 (Ctrl/⌘+Z로 되돌리기)' });
         });
         scores.push({ name: '화답송-시편', parts: [A, B] });
         if (P.modulate) {
