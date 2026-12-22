@@ -121,7 +121,8 @@
       E('choirSub', rx + RW / 2, y + 68, RW - 8, 9, { align: 'center' });
       y += HH + 8;
       // 성가 표
-      const songRows = SONG_ROWS.filter(([k]) => k !== 'meditation' || (S.songs.meditation || '').trim());
+      const medOn = !!(S.songs.meditation || '').trim() || S.medOn;
+      const songRows = SONG_ROWS.filter(([k]) => k !== 'meditation' || medOn);
       const LW = Math.round(CW * 0.34), rowsH = [22, 22].concat(songRows.map(() => 24));
       const tableH = rowsH.reduce((a, b) => a + b, 0);
       const vx = ML + LW, vw = CW - LW;
@@ -143,7 +144,10 @@
         const v = S.songs[k] || '';
         s += T(vx + vw / 2, by, v, fitSize(v, 15, vw - 12, 'bold'), { anchor: 'middle', bold: true });
         E('songs.' + k, vx + vw / 2, by, vw - 8, 15, { align: 'center', bold: true });
+        if (k === 'meditation') regs.push({ key: '__delMed', x: ML + CW + 6, y: by - 14, w: 22, fs: 12, button: '×', cls: 'del', title: '묵상곡 줄 빼기' });
       });
+      // 묵상곡이 없을 때: 표 아래 오른쪽에 추가 버튼 (화면에서만)
+      if (!medOn) regs.push({ key: '__addMed', x: ML + CW - 92, y: y + tableH + 4, w: 92, fs: 12, button: '+ 묵상곡' });
       y += tableH + 10 + gap;
       // 독서
       [['제1독서', 'reading1'], ['제2독서', 'reading2']].forEach(([lab, k], i) => {

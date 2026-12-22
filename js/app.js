@@ -777,6 +777,8 @@
     $('#pages').addEventListener('click', e => {
       const b = e.target.closest('.ed-btn');
       if (b && b.dataset.key === '__addVerse') { flushHistory(); S.psalm.verses.push(newVerse()); buildEditor(); changed(true); renderPages(); }
+      if (b && b.dataset.key === '__addMed') { flushHistory(); S.medOn = true; changed(true); renderPages(); setTimeout(() => focusKey('songs.meditation'), 30); }
+      if (b && b.dataset.key === '__delMed') { flushHistory(); S.medOn = false; S.songs.meditation = ''; buildEditor(); changed(true); renderPages(); }
       if (b && b.dataset.key.startsWith('__delVerse.')) {
         const i = +b.dataset.key.split('.')[1];
         flushHistory(); S.psalm.verses.splice(i, 1); buildEditor(); changed(true); renderPages();
