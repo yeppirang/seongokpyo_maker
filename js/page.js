@@ -228,7 +228,7 @@
       const rf = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single', keyPrefix: 'psalm.refrain.', hints, chords: ch ? M.REFRAIN_CHORDS : null });
       // 후렴 가사 안내(화면에서만)는 악보 위 빈 줄에 — 코드·음표와 안 겹치게
       if (P.refrainText) { regs.push({ key: '__refrainNote', note: '후렴 가사: ' + P.refrainText + '  (칸에 나눠 입력)', x: ML, y: y + 2, fs: 12 }); y += 20; }
-      s += place(rf, ML, y, regs); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
+      s += place(rf, ML, y, regs); y += rf.height + 26; scores.push({ name: '화답송-후렴', parts: [rf] });  // +26: 입력 칸 두 번째 줄 자리
       const rows = P.verses;
       if (rows.length) {
         nRows = rows.length * 2;

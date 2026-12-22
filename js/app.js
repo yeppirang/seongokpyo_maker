@@ -552,23 +552,25 @@
     const old = new Map([...layer.children].map(el => [el.dataset.key, el]));
     regions.forEach(r => {
       let el = old.get(r.key);
-      const tag = r.handle ? 'DIV' : r.note ? 'DIV' : r.button ? 'BUTTON' : r.multi ? 'TEXTAREA' : 'INPUT';
+      const tag = r.mbox ? 'DIV' : r.handle ? 'DIV' : r.note ? 'DIV' : r.button ? 'BUTTON' : r.multi ? 'TEXTAREA' : 'INPUT';
       if (el && el.tagName !== tag && el !== document.activeElement) { el.remove(); el = null; }
       old.delete(r.key);
       if (!el) {
         el = document.createElement(tag.toLowerCase());
         el.dataset.key = r.key;
-        if (r.handle) { el.className = 'ed-split'; el.title = '끌어서 마디 나누는 위치 옮기기 · 두 번 누르면 자동 위치로'; bindSplit(el); }
+        if (r.mbox) el.className = 'ed-mbox';
+        else if (r.handle) { el.className = 'ed-split'; el.title = '끌어서 마디 나누는 위치 옮기기 · 두 번 누르면 자동 위치로'; bindSplit(el); }
         else if (r.note) el.className = 'ed-note';
         else if (r.button) { el.type = 'button'; el.textContent = r.button; el.className = 'ed-btn' + (r.cls ? ' ' + r.cls : ''); if (r.title) el.title = r.title; }
         else { el.className = 'ed'; el.spellcheck = false; el.autocomplete = 'off'; bindEd(el); }
         layer.append(el);
       }
       el._r = r;
+      if (r.mbox) { el.dataset.m = r.m; Object.assign(el.style, { left: r.x + 'px', top: r.y + 'px', width: r.w + 'px', height: r.h + 'px' }); return; }
       if (r.handle) { if (!el._drag) Object.assign(el.style, { left: (r.x - 6) + 'px', top: r.y + 'px', height: r.h + 'px' }); return; }
-      if (r.note) { el.textContent = r.note; Object.assign(el.style, { left: r.x + 'px', top: (r.y - 4) + 'px' }); return; }
+      if (r.note) { el.textContent = r.note; el.className = 'ed-note' + (r.cls ? ' ' + r.cls : ''); Object.assign(el.style, { left: r.x + 'px', top: (r.y - 4) + 'px' }); return; }
       if (r.button) { Object.assign(el.style, { left: r.x + 'px', top: (r.y - 2) + 'px' }); return; }
-      el.classList.toggle('ecell', !!r.cell); el.classList.toggle('equiet', !!r.quiet); el.classList.toggle('egrid', !!r.grid); el.classList.toggle('m0', r.gcls === 'm0'); el.classList.toggle('b0', r.gcls === 'b0');
+      el.classList.toggle('ecell', !!r.cell); el.classList.toggle('equiet', !!r.quiet); el.classList.toggle('egrid', !!r.grid); el.classList.toggle('m0', r.gcls === 'm0'); el.classList.toggle('b0', r.gcls === 'b0'); el.classList.toggle('mlast', !!r.last);
       el.placeholder = r.hint || '';
       Object.assign(el.style, { fontSize: r.fs + 'px', fontWeight: r.bold ? 'bold' : 'normal', textAlign: r.align === 'center' ? 'center' : r.align === 'right' ? 'right' : 'left', lineHeight: r.multi ? (r.lh || r.fs * 1.6) + 'px' : Math.round(r.fs * 1.45) + 'px' });
       geom(el);
@@ -603,7 +605,7 @@
     el.setSelectionRange(pos, pos);
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  const navList = () => regionsAll.filter(r => !r.button && !r.note);
+  const navList = () => regionsAll.filter(r => !r.button && !r.note && !r.mbox && !r.handle);
   function focusKey(key) {
     const el = document.querySelector(`.edit-layer [data-key="${CSS.escape(key)}"]`);
     if (el) { el.focus(); if (el.select) el.select(); }
@@ -614,7 +616,11 @@
     return L[i + dir];
   }
   function bindEd(el) {
-    el.addEventListener('focus', () => { geom(el); });
+    el.addEventListener('focus', () => {
+      geom(el);
+      // 후렴 칸을 누르면 악보의 그 마디를 표시
+      document.querySelectorAll('.ed-mbox').forEach(b => b.classList.toggle('on', el._r && el._r.grid && +b.dataset.m === el._r.m));
+    });
     el.addEventListener('input', () => {
       const r = el._r; let v = el.value;
       if (r.cell && /\s/.test(v)) {
@@ -651,6 +657,7 @@
     });
     el.addEventListener('blur', () => {
       const r = el._r;
+      document.querySelectorAll('.ed-mbox.on').forEach(b => b.classList.remove('on'));
       if (r && r.auto) autoIfEmpty(r.auto, r.autoKind);
       setTimeout(() => {
         if (!document.activeElement || !document.activeElement.classList.contains('ed')) {
