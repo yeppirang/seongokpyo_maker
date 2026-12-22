@@ -92,11 +92,13 @@
     else {
       const Tn = M.alleluiaTones(S.alleluia.key);
       const af = +S.alleluia.fontSize || 14.5;
-      const o = { width: CW, sp: 7.5, fs: af, recFs: af, cadScale: 1.6, gapF: 0.3 };
+      // 양옆에 음자리표+조표 길이만큼 여백 — 너무 길쭉하지 않게
+      const AM = 44;
+      const o = { width: CW - 2 * AM, sp: 7.5, fs: af, recFs: af, cadScale: 1.6, gapF: 0.3 };
       const L = S.alleluia.lines;
       const a = withRegions(op => M.renderChant(Tn.A, [Object.assign({ path: 'alleluia.lines.0', autoKind: 'al0' }, L[0])], op), o);
       const b = withRegions(op => M.renderChant(Tn.B, [Object.assign({ path: 'alleluia.lines.1', autoKind: 'al1' }, L[1])], op), o);
-      alleluia = { list: [a, b] };
+      alleluia = { list: [a, b], margin: AM };
       scores.push({ name: '복음환호송', parts: [a, b] });
     }
     let regs;
@@ -167,7 +169,7 @@
       }
       y += 22;
       if (alleluia.image) { const b = imageBlock(alleluia.image, ML, y); s += b.svg; y += b.h; }
-      else alleluia.list.forEach(sc => { s += place(sc, ML, y, regs); y += sc.height; });
+      else alleluia.list.forEach(sc => { s += place(sc, ML + alleluia.margin, y, regs); y += sc.height; });
       y += 6 + gap;
       // 복음
       s += T(ML, y + 15, '† 복음' + (S.gospelRef ? ` (${S.gospelRef})` : ''), 15, { bold: true });
