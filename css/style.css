@@ -191,3 +191,5 @@ button.icon { padding: 4px 9px; font-size: 16px; line-height: 1.2; }
 .menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
 .menu-list .kbd { float: right; font-size: 11px; color: #8a96a8; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 .pv-back { position: fixed; right: 20px; bottom: 20px; z-index: 30; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+
+#btn-preview.on, body.preview-mode #btn-preview { background: #1d2125; color: #fff; border-color: #1d2125; }

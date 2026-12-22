@@ -783,7 +783,7 @@
     $('#file-json').addEventListener('change', e => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; });
     $('#btn-example').addEventListener('click', () => { if (confirm('지금 내용을 지우고 예시(2026.12.25)를 불러올까요?')) { flushHistory(); S = makeExample(); buildEditor(); renderPages(); changed(true); } });
     $('#btn-new').addEventListener('click', () => { if (confirm('새 선곡표를 시작할까요? (후렴·복음환호송 선율 설정은 유지돼요)')) { const keep = { psalm: S.psalm, alleluia: S.alleluia, title: S.title, choir: S.choir, choirSub: S.choirSub }; flushHistory(); S = blankState(); S.title = keep.title; S.choir = keep.choir; S.choirSub = keep.choirSub; S.psalm.key = keep.psalm.key; S.psalm.composer = keep.psalm.composer; S.alleluia.key = keep.alleluia.key; buildEditor(); renderPages(); changed(true); } });
-    $('#btn-scores').addEventListener('click', e => busy(e.currentTarget, exportScores));
+    if ($('#btn-scores')) $('#btn-scores').addEventListener('click', e => busy(e.currentTarget, exportScores));
     $('#pages').addEventListener('click', e => {
       const b = e.target.closest('.ed-btn');
       if (b && b.dataset.key === '__addVerse') { flushHistory(); S.psalm.verses.push(newVerse()); buildEditor(); changed(true); renderPages(); }
@@ -805,7 +805,7 @@
     // 미리보기: 입력 칸·버튼을 숨기고 저장/인쇄될 모양 그대로
     const setPreview = on => {
       document.body.classList.toggle('preview-mode', on);
-      $('#btn-preview').firstChild.textContent = on ? '편집으로 돌아가기 ' : '미리보기 ';
+      $('#btn-preview').textContent = on ? '편집으로 돌아가기' : '미리보기';
       let back = document.getElementById('pv-back');
       if (on && !back) { back = h('button', { id: 'pv-back', class: 'primary pv-back', type: 'button', onclick: () => setPreview(false) }, '편집으로 돌아가기 (Esc)'); document.body.append(back); }
       if (!on && back) back.remove();
