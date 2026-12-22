@@ -206,7 +206,8 @@
   }
 
   /* ================= 2쪽 (화답송) ================= */
-  function page2(S) {
+  // edit: 화면 편집용 — 후렴 입력 칸·안내 자리를 더 잡음 (저장·인쇄·미리보기에서는 빼서 간격이 벌어지지 않게)
+  function page2(S, edit) {
     const P = S.psalm;
     // 1차: 기본 간격으로 배치 → 남는 세로 공간을 줄 간격·단 사이에 나눠 A4 한 장을 채움
     const build = (rowF, g) => {
@@ -241,8 +242,8 @@
       const ch = P.chords !== false;
       const rf = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single', keyPrefix: 'psalm.refrain.', hints, chords: ch ? M.REFRAIN_CHORDS : null });
       // 후렴 가사 안내(화면에서만)는 악보 위 빈 줄에 — 코드·음표와 안 겹치게
-      if (P.refrainText) { regs.push({ key: '__refrainNote', note: '후렴 가사: ' + P.refrainText + '  (칸에 나눠 입력)', x: ML, y: y + 2, fs: 12 }); y += 20; }
-      s += place(rf, ML, y, regs); y += rf.height + 26; scores.push({ name: '화답송-후렴', parts: [rf] });  // +26: 입력 칸 두 번째 줄 자리
+      if (edit && P.refrainText) { regs.push({ key: '__refrainNote', note: '후렴 가사: ' + P.refrainText + '  (칸에 나눠 입력)', x: ML, y: y + 2, fs: 12 }); y += 20; }
+      s += place(rf, ML, y, regs); y += rf.height + (edit ? 30 : 0); scores.push({ name: '화답송-후렴', parts: [rf] });  // 편집 화면: 입력 칸 두 줄 자리
       const rows = P.verses;
       if (rows.length) {
         nRows = rows.length * 2;
@@ -306,9 +307,9 @@
     if (spare > 20 && !P.image) {
       const rowUnit = 14 * 1.85;
       // 남는 공간의 절반은 가사 줄 간격(최대 1.6배), 나머지는 단 사이 (단 사이 최대 70px)
-      const rowF = res.nRows ? Math.min(1.6, 1 + (spare * 0.5) / (res.nRows * rowUnit)) : 1;
+      const rowF = res.nRows ? Math.min(1.7, 1 + (spare * 0.7) / (res.nRows * rowUnit)) : 1;
       const usedRows = res.nRows * rowUnit * (rowF - 1);
-      const g = Math.min(70, Math.max(0, (spare - usedRows) / 3.2));
+      const g = Math.min(26, Math.max(0, (spare - usedRows) / 3.2));
       res = build(rowF, g);
       if (res.y > limit) res = build(1, 0);
     }

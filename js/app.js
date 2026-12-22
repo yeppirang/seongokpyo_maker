@@ -523,7 +523,8 @@
   }
   function renderPages() {
     let p1, p2;
-    try { p1 = Page.page1(S); p2 = Page.page2(S); }
+    const editing = !document.body.classList.contains('preview-mode') && !document.body.classList.contains('printing');
+    try { p1 = Page.page1(S); p2 = Page.page2(S, editing); }
     catch (e) { console.error(e); setStatus('⚠ 그리기 오류: ' + e.message); return; }
     built = { p1, p2 };
     ensurePages();
@@ -717,8 +718,10 @@
     try { await fn(); } catch (e) { console.error(e); alert('저장하지 못했어요: ' + e.message); }
     finally { btn.disabled = false; btn.textContent = t; }
   }
-  const exportPNG = (which, suffix) => Page.pngBlob(built[which].svg, 3).then(b => download(baseName() + suffix + '.png', b));
-  const exportPDF = () => Page.pdfBlob([built.p1.svg, built.p2.svg]).then(b => download(baseName() + '.pdf', b));
+  // 저장할 때는 편집용 여백 없이 새로 그림
+  const outSvg = which => which === 'p1' ? Page.page1(S).svg : Page.page2(S, false).svg;
+  const exportPNG = (which, suffix) => Page.pngBlob(outSvg(which), 3).then(b => download(baseName() + suffix + '.png', b));
+  const exportPDF = () => Page.pdfBlob([outSvg('p1'), outSvg('p2')]).then(b => download(baseName() + '.pdf', b));
   async function exportScores() {
     const list = built.p1.scores.concat(built.p2.scores);
     for (const sc of list) {
@@ -776,6 +779,9 @@
     buildEditor();
     renderPages();
     $('#btn-print').addEventListener('click', () => window.print());
+    // 인쇄할 때도 편집용 여백 없이
+    window.addEventListener('beforeprint', () => { document.body.classList.add('printing'); renderPages(); });
+    window.addEventListener('afterprint', () => { document.body.classList.remove('printing'); renderPages(); });
     $('#btn-pdf').addEventListener('click', e => busy(e.currentTarget, exportPDF));
     $('#btn-png1').addEventListener('click', e => busy(e.currentTarget, () => exportPNG('p1', '_1쪽')));
     $('#btn-png2').addEventListener('click', e => busy(e.currentTarget, () => exportPNG('p2', '_2쪽_화답송')));
@@ -810,6 +816,7 @@
       if (on && !back) { back = h('button', { id: 'pv-back', class: 'primary pv-back', type: 'button', onclick: () => setPreview(false) }, '편집으로 돌아가기 (Esc)'); document.body.append(back); }
       if (!on && back) back.remove();
       if (on && document.activeElement) document.activeElement.blur();
+      renderPages();
     };
     $('#btn-preview').addEventListener('click', () => setPreview(!document.body.classList.contains('preview-mode')));
     document.addEventListener('keydown', e => {
