@@ -493,7 +493,9 @@
           const x0 = m => m === 0 ? L.hdr - 1.1 * sp : mx[m], x1 = m => m + 1 < M8 ? mx[m + 1] : xEnd;
           c1 = (x0(0) + x1(half - 1)) / 2; c2 = (x0(half) + x1(M8 - 1)) / 2;
         }
-        const s1 = Math.round(Math.max(1, Math.min(xEnd - BW * half, c1 - BW * half / 2)));
+        // 윗줄은 음자리표 뒤(조표 시작 위치)부터
+        const afterClef = 0.6 * sp + G.gClef.x2 * sp + 0.8 * sp;
+        const s1 = Math.round(Math.max(afterClef, Math.min(xEnd - BW * half, c1 - BW * half / 2)));
         const s2 = Math.round(Math.max(1, Math.min(xEnd - BW * half, c2 - BW * half / 2)));
         for (let m = 0; m < M8; m++) blocks[m] = { x: (m < half ? s1 : s2) + BW * (m % half), w: BW, row: m < half ? 0 : 1 };
         for (let k = 0; k < M8 * 6; k++) {
