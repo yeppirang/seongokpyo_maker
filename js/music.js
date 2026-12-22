@@ -414,7 +414,7 @@
     }
     const P = new Pen(sp);
     const chordY = opt.chords ? 1.2 * sp : 0;
-    const topPad = (opt.label ? 3.4 * sp : pre ? 3.6 * sp : 2.6 * sp) + chordY;
+    const topPad = (opt.label ? 3.4 * sp : pre ? 3.6 * sp : 2.6 * sp) + (pre && opt.chords ? 1.8 * sp : chordY);
     const hasLyrics = notes.some(n => n.lyric) || (pre && filled(pre.lyric)) || (pre && opt.collect);
     const sysH = topPad + 4 * sp + (hasLyrics ? 3.2 * sp + fs * 1.3 : 2.4 * sp);
     let y0 = 0;
@@ -437,7 +437,7 @@
         drawKeySig(P, top, g.ks, opt.key);
         const vy = top - 2.6 * sp;
         const cst = { last: -1e9 };
-        if (pre.chords) { drawChord(P, pn[0].x, top, pre.key, pre.chords[0], cst); drawChord(P, pn[1].x, top, opt.key, pre.chords[1], cst); }
+        if (pre.chords) { drawChord(P, pn[0].x, top, pre.key, pre.chords[0], cst, true); drawChord(P, pn[1].x, top, opt.key, pre.chords[1], cst, true); }
         P.line(g.x0 - 0.6 * sp, vy, g.xd - 0.3 * sp, vy, 0.16 * sp);
         P.line(g.x0 - 0.6 * sp, vy, g.x0 - 0.6 * sp, vy + 1.6 * sp, 0.16 * sp);
         P.text(pre.label || '마지막 절', g.x0 - 0.1 * sp, vy + 1.25 * sp, fs * 0.6, 'start');
@@ -754,12 +754,8 @@
     };
     if (modulate) {
       // 원본처럼: 1,2,3… 괄호 + 도돌이표로 끝. 마지막 절 끝음절은 아랫단 '마지막 절' 마디에
-      B.cadence[4].barAfter = 'single';
-      B.cadence[5].volta = { label: '1, 2, 3, …', span: 1, closed: true };
-      B.cadence[5].barAfter = 'repeat';
-      B.cadence.push({ deg: 0, dur: 8, cell: null, chord: 'I', volta: { label: '마지막 절', toEnd: true } });
-      B.cadence.push({ deg: 0, dur: 4, cell: null, chord: 'V7', chordKey: keyUp(key, 1), chordHigh: true });
-      B.endBar = 'double';
+      B.cadence[5].volta = { label: '1, 2, 3, …', toEnd: true, closed: true };
+      B.endBar = 'repeat';
     }
     return { A, B };
   }

@@ -272,9 +272,8 @@
         scores.push({ name: '화답송-시편', parts: [A, B] });
         if (P.modulate) {
           // 원본 그대로: '마지막 절' 마디(원래 조) ‖ 반음 올린 후렴 선율 (가사 없음)
-          // 반음 올린 후렴: 첫 후렴과 같은 가사·리듬
-          const fr = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 15, withTime: false, endBar: 'final',
-            chords: ch ? M.FINAL_CHORDS : null });
+          const fr = withRegions(op => M.renderRefrain(op), { cells: Array(48).fill(''), key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 14, withTime: false, endBar: 'final',
+            prefix: { key: P.key, chords: ch ? ['I', 'V7'] : null }, chords: ch ? M.FINAL_CHORDS : null });
           y += 2 + g; s += place(fr, ML, y, regs); y += fr.height;
           scores.push({ name: '화답송-마지막후렴', parts: [fr] });
         }
