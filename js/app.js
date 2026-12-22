@@ -194,7 +194,27 @@
   function getPath(p) { return p.split('.').reduce((o, k) => o == null ? o : o[k], S); }
   function setPath(p, v) { const ks = p.split('.'); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; }
   let renderTimer = null;
-  function changed() {
+  /* 되돌리기 / 다시 하기 (Ctrl/⌘+Z, Ctrl/⌘+Shift+Z) */
+  const hist = [], fut = [];
+  let lastSnap = null, histTimer = null;
+  function flushHistory() {
+    clearTimeout(histTimer); histTimer = null;
+    const now = JSON.stringify(S);
+    if (lastSnap != null && now !== lastSnap) { hist.push(lastSnap); if (hist.length > 200) hist.shift(); fut.length = 0; }
+    lastSnap = now;
+    updUndo();
+  }
+  function recordHistory(now) { if (now) { flushHistory(); return; } clearTimeout(histTimer); histTimer = setTimeout(flushHistory, 600); }
+  function restore(json) {
+    S = mergeDefaults(JSON.parse(json)); lastSnap = json;
+    buildEditor(); save(); renderPages(); updUndo();
+  }
+  function undo() { flushHistory(); if (!hist.length) return; fut.push(JSON.stringify(S)); restore(hist.pop()); }
+  function redo() { flushHistory(); if (!fut.length) return; hist.push(JSON.stringify(S)); restore(fut.pop()); }
+  function updUndo() { const u = document.getElementById('btn-undo'), r = document.getElementById('btn-redo'); if (u) u.disabled = !hist.length; if (r) r.disabled = !fut.length; }
+
+  function changed(now) {
+    recordHistory(now === true);
     save(); clearTimeout(renderTimer); renderTimer = setTimeout(renderPages, 120);
     const td = document.getElementById('tb-date'), tc = document.getElementById('tb-color');
     if (td && td !== document.activeElement) td.value = S.date || '';
@@ -385,12 +405,12 @@
         h('div', { class: 'verse-h' }, h('b', null, (vi + 1) + '절'),
           h('span', { class: 'sp' }),
           vi > 0 ? h('button', { type: 'button', class: 'mini ghost', title: '위로', onclick: () => { const a = S.psalm.verses; [a[vi - 1], a[vi]] = [a[vi], a[vi - 1]]; buildVersesEditor(box); changed(); } }, '↑') : null,
-          h('button', { type: 'button', class: 'mini ghost', onclick: () => { if (confirm((vi + 1) + '절을 지울까요?')) { S.psalm.verses.splice(vi, 1); buildVersesEditor(box); changed(); } } }, '삭제')),
+          h('button', { type: 'button', class: 'mini ghost', onclick: () => { flushHistory(); S.psalm.verses.splice(vi, 1); buildVersesEditor(box); changed(true); } }, '삭제')),
         phraseRow(v.a, LBL_A, autoPsalmA, { label: '앞', two: true, ph: '첫째 마디 낭송 (문장 전체를 쓰고 [자동])', ph2: '둘째 마디 낭송' }),
         phraseRow(v.b, LBL_B, autoPsalmB, { label: '뒤', ph: '낭송 마디', wide: [0], leadAt: 1 }));
       box.append(card);
     });
-    box.append(h('div', { class: 'btnrow' }, h('button', { type: 'button', onclick: () => { S.psalm.verses.push(newVerse()); buildVersesEditor(box); changed(); } }, '+ 절 추가')));
+    box.append(h('div', { class: 'btnrow' }, h('button', { type: 'button', onclick: () => { flushHistory(); S.psalm.verses.push(newVerse()); buildVersesEditor(box); changed(true); } }, '+ 절 추가')));
   }
 
   function buildAlleluiaEditor(box) {
@@ -540,7 +560,7 @@
         el.dataset.key = r.key;
         if (r.handle) { el.className = 'ed-split'; el.title = '끌어서 마디 나누는 위치 옮기기 · 두 번 누르면 자동 위치로'; bindSplit(el); }
         else if (r.note) el.className = 'ed-note';
-        else if (r.button) { el.type = 'button'; el.textContent = r.button; el.className = 'ed-btn'; }
+        else if (r.button) { el.type = 'button'; el.textContent = r.button; el.className = 'ed-btn' + (r.cls ? ' ' + r.cls : ''); if (r.title) el.title = r.title; }
         else { el.className = 'ed'; el.spellcheck = false; el.autocomplete = 'off'; bindEd(el); }
         layer.append(el);
       }
@@ -569,9 +589,9 @@
       S.psalm[r.field] = x - 38 + 0.9 * 8;   // 세로줄 x → 둘째 마디 시작 x (악보 좌표)
       if (!raf) raf = requestAnimationFrame(() => { raf = 0; renderPages(); });
     });
-    const end = () => { if (!el._drag) return; el._drag = false; el.classList.remove('drag'); save(); renderPages(); };
+    const end = () => { if (!el._drag) return; el._drag = false; el.classList.remove('drag'); changed(true); renderPages(); };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-    el.addEventListener('dblclick', () => { S.psalm[el._r.field] = null; save(); renderPages(); });
+    el.addEventListener('dblclick', () => { S.psalm[el._r.field] = null; changed(true); renderPages(); });
   }
 
   // Shift+Enter = 그 자리에서 줄바꿈 (입력칸에는 ↵로 보임)
@@ -677,7 +697,7 @@
   function importJSON(file) {
     const r = new FileReader();
     r.onload = () => {
-      try { S = mergeDefaults(JSON.parse(r.result)); buildEditor(); renderPages(); save(); }
+      try { flushHistory(); S = mergeDefaults(JSON.parse(r.result)); buildEditor(); renderPages(); changed(true); }
       catch (e) { alert('JSON 파일을 읽지 못했어요: ' + e.message); }
     };
     r.readAsText(file);
@@ -717,6 +737,7 @@
     return out.length ? out.join('\n') : '아직 알아본 내용이 없어요. 매일미사 페이지 전체를 붙여넣었는지 확인하세요.';
   }
   function applyMissa(R) {
+    flushHistory();
     const on = id => $('#' + id).checked;
     if (on('mo-basic')) {
       if (R.date) S.date = R.date;
@@ -737,7 +758,7 @@
     if (on('mo-al') && R.alleluia) S.alleluia.lines = [tidy(autoAlleluia(R.alleluia[0], 0)), tidy(autoAlleluia(R.alleluia[1] || '', 1))];
     if (on('mo-gospel')) { if (R.gospelRef) S.gospelRef = R.gospelRef; if (R.gospel) S.gospel = R.gospel; }
     if (on('mo-comm') && R.commText) { S.commRef = R.commRef || ''; S.commText = R.commText; }
-    buildEditor(); changed(); renderPages();
+    buildEditor(); changed(true); renderPages();
   }
 
   /* ================= 시작 ================= */
@@ -750,12 +771,30 @@
     $('#btn-png2').addEventListener('click', e => busy(e.currentTarget, () => exportPNG('p2', '_2쪽_화답송')));
     $('#btn-json').addEventListener('click', exportJSON);
     $('#file-json').addEventListener('change', e => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; });
-    $('#btn-example').addEventListener('click', () => { if (confirm('지금 내용을 지우고 예시(2026.12.25)를 불러올까요?')) { S = makeExample(); buildEditor(); renderPages(); save(); } });
-    $('#btn-new').addEventListener('click', () => { if (confirm('새 선곡표를 시작할까요? (후렴·복음환호송 선율 설정은 유지돼요)')) { const keep = { psalm: S.psalm, alleluia: S.alleluia, title: S.title, choir: S.choir, choirSub: S.choirSub }; S = blankState(); S.title = keep.title; S.choir = keep.choir; S.choirSub = keep.choirSub; S.psalm.key = keep.psalm.key; S.psalm.composer = keep.psalm.composer; S.alleluia.key = keep.alleluia.key; buildEditor(); renderPages(); save(); } });
+    $('#btn-example').addEventListener('click', () => { if (confirm('지금 내용을 지우고 예시(2026.12.25)를 불러올까요?')) { flushHistory(); S = makeExample(); buildEditor(); renderPages(); changed(true); } });
+    $('#btn-new').addEventListener('click', () => { if (confirm('새 선곡표를 시작할까요? (후렴·복음환호송 선율 설정은 유지돼요)')) { const keep = { psalm: S.psalm, alleluia: S.alleluia, title: S.title, choir: S.choir, choirSub: S.choirSub }; flushHistory(); S = blankState(); S.title = keep.title; S.choir = keep.choir; S.choirSub = keep.choirSub; S.psalm.key = keep.psalm.key; S.psalm.composer = keep.psalm.composer; S.alleluia.key = keep.alleluia.key; buildEditor(); renderPages(); changed(true); } });
     $('#btn-scores').addEventListener('click', e => busy(e.currentTarget, exportScores));
     $('#pages').addEventListener('click', e => {
       const b = e.target.closest('.ed-btn');
-      if (b && b.dataset.key === '__addVerse') { S.psalm.verses.push(newVerse()); buildEditor(); changed(); renderPages(); }
+      if (b && b.dataset.key === '__addVerse') { flushHistory(); S.psalm.verses.push(newVerse()); buildEditor(); changed(true); renderPages(); }
+      if (b && b.dataset.key.startsWith('__delVerse.')) {
+        const i = +b.dataset.key.split('.')[1];
+        flushHistory(); S.psalm.verses.splice(i, 1); buildEditor(); changed(true); renderPages();
+        setStatus((i + 1) + '절을 지웠어요. 되돌리려면 Ctrl/⌘+Z 또는 [되돌리기]');
+      }
+    });
+    lastSnap = JSON.stringify(S);
+    $('#btn-undo').addEventListener('click', undo);
+    $('#btn-redo').addEventListener('click', redo);
+    document.addEventListener('keydown', e => {
+      if (!(e.metaKey || e.ctrlKey) || e.isComposing) return;
+      const k = e.key.toLowerCase();
+      if (k !== 'z' && k !== 'y') return;
+      const a = document.activeElement;
+      // 글자가 든 입력 칸에서 고치는 중이면 브라우저 기본 되돌리기
+      if (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && a.type === 'text')) && a.value) return;
+      e.preventDefault();
+      if (k === 'y' || e.shiftKey) redo(); else undo();
     });
     $('#btn-panel').addEventListener('click', () => {
       const open = !document.body.classList.contains('panel-open');

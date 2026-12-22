@@ -260,6 +260,11 @@
         if (A.meta.barX != null) regs.push({ key: '__splitA', handle: true, field: 'splitA', x: ML + A.meta.barX, y: yA + A.meta.top - 6, h: 44, min: ML + aMin - cb, max: ML + aMax - cb });
         if (B.meta.barX != null) regs.push({ key: '__splitB', handle: true, field: 'splitB', x: ML + B.meta.barX, y: yB + B.meta.top - 6, h: 44, min: ML + bMin - cb, max: ML + bMax - cb });
         regs.push({ key: '__addVerse', x: ML + CW - 90, y: y - 4, w: 90, fs: 12, button: '+ 절 추가' });
+        // 절마다 삭제 버튼 (왼쪽 여백, 화면에서만)
+        rows.forEach((_, i) => {
+          const r = regs.find(q => q.key === `psalm.verses.${i}.a.rec`);
+          if (r) regs.push({ key: '__delVerse.' + i, x: 4, y: r.y - 15, w: 22, fs: 12, button: '×', cls: 'del', title: (i + 1) + '절 지우기 (Ctrl/⌘+Z로 되돌리기)' });
+        });
         scores.push({ name: '화답송-시편', parts: [A, B] });
         if (P.modulate) {
           // 원본 그대로: '마지막 절' 마디(원래 조) ‖ 반음 올린 후렴 선율 (가사 없음)
