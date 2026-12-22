@@ -156,19 +156,16 @@ button:disabled { opacity: .6; cursor: progress; }
 .ed-split::before { content: '⇔'; position: absolute; top: -16px; left: -4px; font-size: 12px; color: #3b5b8c; opacity: .45; }
 .ed-split:hover::before, .ed-split.drag::before { opacity: 1; }
 
-/* 후렴 입력 네모 칸 (마디마다 6칸) */
-.ed.egrid, .ed.egrid:hover { color: #000; background: #fbfcfe; border: 1px solid #d3dbe7; border-left-color: #e6ebf2; border-radius: 0; padding: 0; }
-.ed.egrid.b0 { border-left: 1px solid #b9c6d8; }
-.ed.egrid.m0 { border-left: 2px solid #5f7699; }
-.ed.egrid.mlast { border-right: 2px solid #5f7699; }
+/* 후렴 입력 네모 칸 — 같은 크기의 단단한 격자 */
+.ed.egrid, .ed.egrid:hover { color: #1d2125; background: #fff; border: 1px solid #c9d3e0; border-radius: 0; padding: 0; box-shadow: none;
+  font-size: 14px !important; line-height: 22px !important; text-align: center; font-weight: normal; }
+.ed.egrid.b0 { border-left-color: #9fb0c7; }
+.ed.egrid.m0 { border-left: 2px solid #3b5b8c; }
+.ed.egrid.mlast { border-right: 2px solid #3b5b8c; }
 .ed.egrid:placeholder-shown { border-style: solid; }
-.ed.egrid:placeholder-shown::placeholder { color: #b9c3d1; font-size: .8em; }
-.ed.egrid:hover { background: #eef3fb; }
-.ed.egrid:focus { background: #fff; border: 1.5px solid #3b5b8c; }
-
-.ed-btn.del { width: 22px; height: 22px; padding: 0; border-radius: 50%; font-size: 14px; line-height: 20px; text-align: center; color: #b04a3a; border-color: #e2b8b0; background: #fff6f4; opacity: .45; }
-.ed-btn.del:hover { opacity: 1; }
-
+.ed.egrid:placeholder-shown::placeholder { color: #bcc6d3; font-size: 11px; }
+.ed.egrid:hover { background: #f2f6fc; }
+.ed.egrid:focus { background: #fff; outline: 2px solid #3b5b8c; outline-offset: -2px; z-index: 3; box-shadow: none; }
 .ed-mbox { position: absolute; pointer-events: none; border-radius: 4px; display: none; background: rgba(59,91,140,.08); box-shadow: inset 0 0 0 1.5px rgba(59,91,140,.35); }
 .ed-mbox.on { display: block; }
 .ed-note.mnum { background: none; padding: 0; font-size: 9px; color: #5f7699; z-index: 2; }

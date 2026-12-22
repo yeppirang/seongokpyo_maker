@@ -544,6 +544,7 @@
     let w = r.w;
     if (el === document.activeElement && r.cell && !r.grid) w = Math.max(w, r.fs * 2.4);
     const left = r.align === 'center' ? r.x - w / 2 : r.align === 'right' ? r.x - w : r.x;
+    if (r.grid) { Object.assign(el.style, { left: Math.round(left) + 'px', top: Math.round(r.y - 17) + 'px', width: Math.round(w) + 1 + 'px', height: '24px' }); return; }
     const h = r.multi ? r.h : Math.round(r.fs * 1.45);
     const top = r.multi ? r.y - r.fs * 1.12 : r.y - r.fs * 1.08;
     Object.assign(el.style, { left: left + 'px', top: top + 'px', width: w + 'px', height: h + 'px' });

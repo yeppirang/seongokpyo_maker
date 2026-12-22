@@ -483,26 +483,23 @@
         });
       }
       if (opt.collect && opt.keyPrefix != null && si === systems.length - 1) {
-        const rowH = 24, cmin = 19, M8 = REFRAIN.measures;
-        // 마디 위치 (한 줄일 때). 앞 4마디는 왼쪽 윗줄, 뒤 4마디는 오른쪽 아랫줄 — 각 칸 묶음이 위 악보의 그 마디 밑에 오도록
+        const rowH = 26, CW = 22, BW = CW * 6, M8 = REFRAIN.measures, half = M8 / 2;
+        // 모든 칸을 같은 크기로. 앞 4마디 줄은 악보 1~4마디의 가운데에, 뒤 4마디 줄은 5~8마디의 가운데에 맞춤
         const blocks = [];
+        let c1 = (xEnd) * 0.25, c2 = (xEnd) * 0.75;
         if (systems.length === 1) {
           const mx = {};
           placed.forEach((n, i) => { if (L.barBefore[i]) mx[n.measure] = n.x - 1.3 * sp; });
           const x0 = m => m === 0 ? L.hdr - 1.1 * sp : mx[m], x1 = m => m + 1 < M8 ? mx[m + 1] : xEnd;
-          const half = M8 / 2;
-          const S1 = x1(half - 1) - x0(0), f1 = Math.max(1, half * 6 * cmin / S1);
-          for (let m = 0; m < half; m++) blocks[m] = { x: x0(0) + (x0(m) - x0(0)) * f1, w: (x1(m) - x0(m)) * f1, row: 0 };
-          const S2 = xEnd - x0(half), f2 = Math.max(1, half * 6 * cmin / S2);
-          for (let m = half; m < M8; m++) blocks[m] = { x: xEnd - (xEnd - x0(m)) * f2, w: (x1(m) - x0(m)) * f2, row: 1 };
-        } else {
-          const cw = (xEnd - 1) / 24;
-          for (let m = 0; m < M8; m++) blocks[m] = { x: 1 + cw * 6 * (m % 4), w: cw * 6, row: Math.floor(m / 4) };
+          c1 = (x0(0) + x1(half - 1)) / 2; c2 = (x0(half) + x1(M8 - 1)) / 2;
         }
+        const s1 = Math.round(Math.max(1, Math.min(xEnd - BW * half, c1 - BW * half / 2)));
+        const s2 = Math.round(Math.max(1, Math.min(xEnd - BW * half, c2 - BW * half / 2)));
+        for (let m = 0; m < M8; m++) blocks[m] = { x: (m < half ? s1 : s2) + BW * (m % half), w: BW, row: m < half ? 0 : 1 };
         for (let k = 0; k < M8 * 6; k++) {
           const m = Math.floor(k / 6), j = k % 6, B = blocks[m], cw = B.w / 6;
           const cx = B.x + cw * (j + 0.5), cy = ly + fs * 1.9 + B.row * rowH;
-          opt.collect.push({ key: opt.keyPrefix + k, x: cx, y: cy, w: cw, fs: Math.min(14, cw * 0.75), align: 'center', cell: true, grid: true, m,
+          opt.collect.push({ key: opt.keyPrefix + k, x: cx, y: Math.round(cy), w: cw, fs: 14, align: 'center', cell: true, grid: true, m,
             gcls: j === 0 ? 'm0' : j % 2 === 0 ? 'b0' : '', last: j === 5, group: opt.keyPrefix, hint: opt.hints ? opt.hints[k] : '' });
         }
       }
