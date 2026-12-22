@@ -49,11 +49,12 @@
     return scaleNote(key, d) + (m[2] || '') + (m[3] ? '/' + scaleNote(key, d + (+m[3]) - 1) : '');
   }
   // 늘임표보다 위에, 앞 코드와 겹치면 오른쪽으로 밀어서
-  function drawChord(P, x, top, key, spec, st) {
+  // 보표 바로 위에. 늘임표가 있는 음 위에서는 늘임표 위로. 앞 코드와 겹치면 오른쪽으로
+  function drawChord(P, x, top, key, spec, st, high) {
     if (!spec) return;
     const t = chordName(key, spec), size = P.sp * 1.6;
     if (st) x = Math.max(x, st.last + size * 0.4);
-    P.text(t, x, top - 3.7 * P.sp, size, 'start', 'bold');
+    P.text(t, x, top - (high ? 3.6 : 1.9) * P.sp, size, 'start', 'bold');
     if (st) st.last = x + textW(t, size, 'bold');
   }
 
@@ -412,7 +413,7 @@
       if (La.natural <= W - 2 && Lb.natural <= W - 2) { systems.length = 0; systems.push(a, b); }
     }
     const P = new Pen(sp);
-    const chordY = opt.chords ? 2.6 * sp : 0;
+    const chordY = opt.chords ? 1.2 * sp : 0;
     const topPad = (opt.label ? 3.4 * sp : pre ? 3.6 * sp : 2.6 * sp) + chordY;
     const hasLyrics = notes.some(n => n.lyric) || (pre && filled(pre.lyric)) || (pre && opt.collect);
     const sysH = topPad + 4 * sp + (hasLyrics ? 3.2 * sp + fs * 1.3 : 2.4 * sp);
@@ -560,11 +561,11 @@
         while (j >= 0 && lw[j] === 0) j--;
         if (j >= 0) { let acc = 0; for (let q = j + 1; q < i; q++) acc += gaps[q]; need = extR(j) - extL(i) + gapL + (cad[j].leftText ? fs * 0.6 : 0) - acc; }
       }
-      if (a.volta && !a.volta.toEnd) ideal = Math.max(ideal, textW(a.volta.label, fs * 0.66) + 2.6 * sp + barX);
+      if (a.volta) ideal = Math.max(ideal, textW(a.volta.label, fs * 0.66) + 2.6 * sp + barX);
       gaps.push(Math.max(ideal, need));
     }
     const L = cad.length - 1;
-    const tail = Math.max(noteSpace(cad[L].dur) * sp * (opt.cadScale || 1.25) * 0.9, extR(L) + 0.8 * sp) + BAR_W[tone.endBar || 'single'] * sp + (opt.tailPad || 0);
+    const tail = Math.max(noteSpace(cad[L].dur) * sp * (opt.cadScale || 1.25) * 0.9, extR(L) + 0.8 * sp, cad[L].chord ? 2.6 * sp : 0) + BAR_W[tone.endBar || 'single'] * sp + (opt.tailPad || 0);
     const cadW = gaps.reduce((a, b) => a + b, 0) + tail;
     const xEnd = W - 1;
     const xc = xEnd - cadW;                        // 첫 종지 음표
@@ -623,8 +624,8 @@
     }));
 
     const P = new Pen(sp);
-    const chordY = opt.chords ? 2.6 * sp : 0;
-    const topPad = 3.2 * sp + (tone.cadence.some(c => c.volta) ? 1.4 * sp : 0) + chordY;
+    const chordY = opt.chords ? 1.2 * sp : 0;
+    const topPad = 3.2 * sp + (tone.cadence.some(c => c.volta) ? 1.4 * sp : 0) + (opt.chords ? (tone.cadence.some(c => c.volta || c.fermata) || recites.some(c => c.fermata) ? 2.4 * sp : chordY) : 0);
     const top = topPad;
     drawStaff(P, top, 0, xEnd);
     drawHeader(P, top, 0, tone.key, false);
@@ -633,22 +634,23 @@
     for (let k = 1; k < K; k++) drawBar(P, top, colX[k] - colBar / 2, 'single');
     if (tone.barBeforeCad) drawBar(P, top, cadBarX, 'single');
     let x = xc;
-    const placed = [];
+    const placed = [], cadBarXs = [];
     cad.forEach((c, i) => {
       if (i > 0) x += gaps[i];
       const n = Object.assign({}, c, { x });
       placed.push(n);
-      if (i > 0 && cad[i - 1].barAfter) drawBar(P, top, x - 1.3 * sp, cad[i - 1].barAfter);
+      if (i > 0 && cad[i - 1].barAfter) { drawBar(P, top, x - 1.3 * sp, cad[i - 1].barAfter); cadBarXs.push(x - 1.3 * sp); }
     });
     drawNotes(P, top, notes.concat(placed));
     if (opt.chords) {
       const cst = { last: -1e9 };
-      recites.forEach((c, k) => drawChord(P, notes[k].x, top, tone.key, c.chord, cst));
-      placed.forEach(n => drawChord(P, n.x, top, tone.key, n.chord, cst));
+      recites.forEach((c, k) => drawChord(P, notes[k].x, top, tone.key, c.chord, cst, c.fermata));
+      placed.forEach(n => drawChord(P, n.x, top, n.chordKey || tone.key, n.chord, cst, n.fermata || n.volta || n.chordHigh));
     }
     drawBar(P, top, xEnd, tone.endBar || 'single');
     // 도돌이 괄호 (volta)
     const vy = top - 2.6 * sp - (tone.cadence.some(c => c.fermata && c.volta) ? 1.2 * sp : 0);
+    // (코드가 있는 괄호 마디는 코드를 괄호 위로 올림 — drawChord의 high)
     placed.forEach((n, i) => {
       if (!n.volta) return;
       const v = n.volta;
@@ -703,7 +705,7 @@
       ly += rowPitch + extra;
     });
     const H = ly - rowPitch + fs * 0.7;
-    meta.top = top;
+    meta.top = top; meta.cadBarXs = cadBarXs;
     return { svg: wrapSvg(P, W, H), body: `<g fill="#000">${P.out.join('')}</g>`, width: W, height: H, meta };
   }
 
@@ -752,8 +754,12 @@
     };
     if (modulate) {
       // 원본처럼: 1,2,3… 괄호 + 도돌이표로 끝. 마지막 절 끝음절은 아랫단 '마지막 절' 마디에
-      B.cadence[5].volta = { label: '1, 2, 3, …', toEnd: true, closed: true };
-      B.endBar = 'repeat';
+      B.cadence[4].barAfter = 'single';
+      B.cadence[5].volta = { label: '1, 2, 3, …', span: 1, closed: true };
+      B.cadence[5].barAfter = 'repeat';
+      B.cadence.push({ deg: 0, dur: 8, cell: null, chord: 'I', volta: { label: '마지막 절', toEnd: true } });
+      B.cadence.push({ deg: 0, dur: 4, cell: null, chord: 'V7', chordKey: keyUp(key, 1), chordHigh: true });
+      B.endBar = 'double';
     }
     return { A, B };
   }
@@ -762,7 +768,8 @@
     return {
       A: { key, centerDeg: 1.5, recite: 2, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
         { deg: 2, dur: 2, cell: 0 }, { deg: 3, dur: 2, cell: 1 }, { deg: 1, dur: 2, cell: 2 }, { deg: 2, dur: 4, cell: 3 }] },
-      B: { key, centerDeg: 1.5, recite: 2, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
+      // 둘째 줄 낭송음은 솔 (첫 줄은 라)
+      B: { key, centerDeg: 1.5, recite: 1, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
         { deg: 3, dur: 2, cell: 0 }, { deg: 2, dur: 2, cell: 1 }, { deg: 1, dur: 2, cell: 2, tieIfEmpty: true },
         { deg: 1, dur: 4, cell: 3, fermata: true, barAfter: 'single' }, { deg: 0, dur: 12, cell: 4 }] }
     };

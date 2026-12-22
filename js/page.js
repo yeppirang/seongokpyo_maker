@@ -91,7 +91,7 @@
     if (S.alleluia.image) alleluia = { image: { src: S.alleluia.image, w: S.alleluia.imageW, h: S.alleluia.imageH } };
     else {
       const Tn = M.alleluiaTones(S.alleluia.key);
-      const o = { width: CW, sp: 7.5, fs: 14, recFs: 13, cadScale: 1.6, gapF: 0.3 };
+      const o = { width: CW, sp: 7.5, fs: 14.5, recFs: 14.5, cadScale: 1.6, gapF: 0.3 };
       const L = S.alleluia.lines;
       const a = withRegions(op => M.renderChant(Tn.A, [Object.assign({ path: 'alleluia.lines.0', autoKind: 'al0' }, L[0])], op), o);
       const b = withRegions(op => M.renderChant(Tn.B, [Object.assign({ path: 'alleluia.lines.1', autoKind: 'al1' }, L[1])], op), o);
@@ -222,7 +222,8 @@
       const hints = M.REFRAIN.deg.map((d, k) => baseSet.has(k) ? M.SOLFA[d] : '·');
       const ch = P.chords !== false;
       const rf = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single', keyPrefix: 'psalm.refrain.', hints, chords: ch ? M.REFRAIN_CHORDS : null });
-      if (P.refrainText) regs.push({ key: '__refrainNote', note: '후렴 가사: ' + P.refrainText + '  (칸에 나눠 입력)', x: ML, y: y + 2, fs: 12 });
+      // 후렴 가사 안내(화면에서만)는 악보 위 빈 줄에 — 코드·음표와 안 겹치게
+      if (P.refrainText) { regs.push({ key: '__refrainNote', note: '후렴 가사: ' + P.refrainText + '  (칸에 나눠 입력)', x: ML, y: y + 2, fs: 12 }); y += 20; }
       s += place(rf, ML, y, regs); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
       const rows = P.verses;
       if (rows.length) {
@@ -232,8 +233,11 @@
         const rowsA = rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells, path: `psalm.verses.${i}.a`, autoKind: 'pa' }));
         const rowsB = rows.map((v, i) => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells, path: `psalm.verses.${i}.b`, autoKind: 'pb' }));
         // 앞줄·뒷줄 둘째 마디 시작(세로줄)을 같은 위치에 — 원본처럼 마디 나뉨이 비슷하게
-        const A0 = M.renderChant(Tn.A, rowsA, Object.assign({ numbers: P.numbers }, co)).meta;
+        let A0 = M.renderChant(Tn.A, rowsA, Object.assign({ numbers: P.numbers }, co)).meta;
         const B0 = M.renderChant(Tn.B, rowsB, co).meta;
+        // 앞줄 종지 마디 세로줄을 뒷줄 세로줄(1,2,3 괄호 마디 앞)에 맞추기
+        const tailPadA = (A0.cadBarXs.length && B0.cadBarXs.length > 1) ? Math.max(0, A0.cadBarXs[A0.cadBarXs.length - 1] - B0.cadBarXs[1]) : 0;
+        if (tailPadA) A0 = M.renderChant(Tn.A, rowsA, Object.assign({ numbers: P.numbers, tailPad: tailPadA }, co)).meta;
         const lo = Math.max(A0.xb + A0.natW[0], B0.xb + B0.natW[0]) + A0.colBar;
         const hi = Math.min(A0.recLimit - A0.natW[1], B0.recLimit - B0.natW[1]);
         const mid = A0.xb + (Math.min(A0.recLimit, B0.recLimit) - A0.xb) * 0.5;
@@ -252,7 +256,7 @@
         const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
         const xA = P.splitA != null ? clamp(P.splitA, aMin, aMax) : x2;
         const xB = P.splitB != null ? clamp(P.splitB, bMin, bMax) : x2;
-        const A = withRegions(op => M.renderChant(Tn.A, rowsA, op), Object.assign({ numbers: P.numbers, forceCols: [xA], tailPad: P.modulate ? 13.6 : 0 }, co));
+        const A = withRegions(op => M.renderChant(Tn.A, rowsA, op), Object.assign({ numbers: P.numbers, forceCols: [xA], tailPad: tailPadA }, co));
         const B = withRegions(op => M.renderChant(Tn.B, rowsB, op), Object.assign({ forceCols: [xB] }, co));
         y += 8 + g; const yA = y; s += place(A, ML, y, regs); y += A.height;
         y += g * 0.7; const yB = y; s += place(B, ML, y, regs); y += B.height;
@@ -268,8 +272,9 @@
         scores.push({ name: '화답송-시편', parts: [A, B] });
         if (P.modulate) {
           // 원본 그대로: '마지막 절' 마디(원래 조) ‖ 반음 올린 후렴 선율 (가사 없음)
-          const fr = withRegions(op => M.renderRefrain(op), { cells: Array(48).fill(''), key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 14, withTime: false, endBar: 'final',
-            prefix: { key: P.key, chords: ch ? ['I', 'V7'] : null }, chords: ch ? M.FINAL_CHORDS : null });
+          // 반음 올린 후렴: 첫 후렴과 같은 가사·리듬
+          const fr = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 15, withTime: false, endBar: 'final',
+            chords: ch ? M.FINAL_CHORDS : null });
           y += 2 + g; s += place(fr, ML, y, regs); y += fr.height;
           scores.push({ name: '화답송-마지막후렴', parts: [fr] });
         }
