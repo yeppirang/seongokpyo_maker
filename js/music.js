@@ -433,22 +433,14 @@
         if (filled(pre.lyric)) P.text(String(pre.lyric).trim(), preLy.x, ly, fs, 'middle');
         if (opt.collect && pre.editKey) opt.collect.push({ key: pre.editKey, x: preLy.x, y: ly, w: Math.max(fs * 1.4, preLy.w - 4), fs, align: 'center', cell: true, group: pre.editKey, hint: '끝음절' });
       }
-      // 편집 칸 위치 (8분음표 칸마다, 음표 사이를 시간 비율로 나눔)
-      if (opt.collect && opt.keyPrefix != null) {
-        const sysT0 = meas[0] * 12, sysT1 = (meas[meas.length - 1] + 1) * 12;
-        const anchors = placed.map(n => ({ t: n.t, x: n.x + n.hw / 2 })).concat([{ t: sysT1, x: xEnd - 0.6 * sp }]);
-        const xs = [];
-        for (const m of meas) for (let j = 0; j < 6; j++) {
-          const k = m * 6 + j, ts = slotTime(k);
-          let a = anchors[0], b = anchors[anchors.length - 1];
-          for (let q = 0; q + 1 < anchors.length; q++) if (anchors[q].t <= ts && anchors[q + 1].t > ts) { a = anchors[q]; b = anchors[q + 1]; break; }
-          xs.push({ k, x: a.x + (ts - a.t) / Math.max(1, b.t - a.t) * (b.x - a.x) });
+      // 입력용 네모 칸: 6칸 × 8마디 고른 격자, 가사 줄 아래 (화면에서만 보임)
+      if (opt.collect && opt.keyPrefix != null && si === systems.length - 1) {
+        const N = REFRAIN.measures * 6, cw = (xEnd - 1) / N;
+        for (let k = 0; k < N; k++) {
+          const j = k % 6;
+          opt.collect.push({ key: opt.keyPrefix + k, x: 1 + cw * (k + 0.5), y: ly + fs * 1.9, w: cw, fs: 12.5, align: 'center', cell: true, grid: true,
+            gcls: j === 0 ? 'm0' : j % 2 === 0 ? 'b0' : '', group: opt.keyPrefix, hint: opt.hints ? opt.hints[k] : '' });
         }
-        xs.forEach((o, i) => {
-          const prev = i > 0 ? xs[i - 1].x : o.x - 8, next = i + 1 < xs.length ? xs[i + 1].x : o.x + 8;
-          const w = Math.max(10, Math.min(o.x - prev, next - o.x));
-          opt.collect.push({ key: opt.keyPrefix + o.k, x: o.x, y: ly, w, fs, align: 'center', cell: true, group: opt.keyPrefix, hint: opt.hints ? opt.hints[o.k] : '' });
-        });
       }
       y0 += sysH;
     });

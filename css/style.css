@@ -155,3 +155,13 @@ button:disabled { opacity: .6; cursor: progress; }
 .ed-split:hover::after, .ed-split.drag::after { border-left-color: #3b5b8c; }
 .ed-split::before { content: '⇔'; position: absolute; top: -16px; left: -4px; font-size: 12px; color: #3b5b8c; opacity: .45; }
 .ed-split:hover::before, .ed-split.drag::before { opacity: 1; }
+
+/* 후렴 입력 네모 칸 (마디마다 6칸) */
+.ed.egrid, .ed.egrid:hover { color: #000; background: #fbfcfe; border: 1px solid #d3dbe7; border-left-color: #e6ebf2; border-radius: 0; padding: 0; }
+.ed.egrid.b0 { border-left: 1px solid #b9c6d8; }
+.ed.egrid.m0 { border-left: 2px solid #5f7699; }
+.ed.egrid:last-child, .ed.egrid[data-key$='.47'] { border-right: 2px solid #5f7699; }
+.ed.egrid:placeholder-shown { border-style: solid; }
+.ed.egrid:placeholder-shown::placeholder { color: #b9c3d1; font-size: .8em; }
+.ed.egrid:hover { background: #eef3fb; }
+.ed.egrid:focus { background: #fff; border: 1.5px solid #3b5b8c; }

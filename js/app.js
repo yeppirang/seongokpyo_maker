@@ -517,7 +517,7 @@
   function geom(el) {
     const r = el._r;
     let w = r.w;
-    if (el === document.activeElement && r.cell) w = Math.max(w, r.fs * 2.4);
+    if (el === document.activeElement && r.cell && !r.grid) w = Math.max(w, r.fs * 2.4);
     const left = r.align === 'center' ? r.x - w / 2 : r.align === 'right' ? r.x - w : r.x;
     const h = r.multi ? r.h : Math.round(r.fs * 1.45);
     const top = r.multi ? r.y - r.fs * 1.12 : r.y - r.fs * 1.08;
@@ -543,7 +543,7 @@
       if (r.handle) { if (!el._drag) Object.assign(el.style, { left: (r.x - 6) + 'px', top: r.y + 'px', height: r.h + 'px' }); return; }
       if (r.note) { el.textContent = r.note; Object.assign(el.style, { left: r.x + 'px', top: (r.y - 4) + 'px' }); return; }
       if (r.button) { Object.assign(el.style, { left: r.x + 'px', top: (r.y - 2) + 'px' }); return; }
-      el.classList.toggle('ecell', !!r.cell); el.classList.toggle('equiet', !!r.quiet);
+      el.classList.toggle('ecell', !!r.cell); el.classList.toggle('equiet', !!r.quiet); el.classList.toggle('egrid', !!r.grid); el.classList.toggle('m0', r.gcls === 'm0'); el.classList.toggle('b0', r.gcls === 'b0');
       el.placeholder = r.hint || '';
       Object.assign(el.style, { fontSize: r.fs + 'px', fontWeight: r.bold ? 'bold' : 'normal', textAlign: r.align === 'center' ? 'center' : r.align === 'right' ? 'right' : 'left', lineHeight: r.multi ? (r.lh || r.fs * 1.6) + 'px' : Math.round(r.fs * 1.45) + 'px' });
       geom(el);
