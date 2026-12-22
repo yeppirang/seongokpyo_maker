@@ -31,6 +31,32 @@
     return best;
   }
 
+  /* ---------- 코드 이름 (조에 맞춰 자동으로) ---------- */
+  const LETTERS = 'CDEFGAB';
+  const SHARP_ORDER = 'FCGDAEB', FLAT_ORDER = 'BEADGCF';
+  function scaleNote(key, deg) {
+    const K = KEYS[key], L = LETTERS[(K.letter + ((deg % 7) + 7) % 7) % 7];
+    if (K.sig > 0 && SHARP_ORDER.slice(0, K.sig).includes(L)) return L + '♯';
+    if (K.sig < 0 && FLAT_ORDER.slice(0, -K.sig).includes(L)) return L + '♭';
+    return L;
+  }
+  const ROMAN = { I: 0, II: 1, III: 2, IV: 3, V: 4, VI: 5, VII: 6 };
+  // 'I', 'V7', 'IV', 'I/5'(5음 베이스) …
+  function chordName(key, spec) {
+    const m = String(spec).match(/^(VII|VI|IV|V|III|II|I)(7?)(?:\/(\d))?$/);
+    if (!m) return spec;
+    const d = ROMAN[m[1]];
+    return scaleNote(key, d) + (m[2] || '') + (m[3] ? '/' + scaleNote(key, d + (+m[3]) - 1) : '');
+  }
+  // 늘임표보다 위에, 앞 코드와 겹치면 오른쪽으로 밀어서
+  function drawChord(P, x, top, key, spec, st) {
+    if (!spec) return;
+    const t = chordName(key, spec), size = P.sp * 1.6;
+    if (st) x = Math.max(x, st.last + size * 0.4);
+    P.text(t, x, top - 3.7 * P.sp, size, 'start', 'bold');
+    if (st) st.last = x + textW(t, size, 'bold');
+  }
+
   /* ---------- 텍스트 폭 ---------- */
   const cv = document.createElement('canvas').getContext('2d');
   function textW(t, size, weight) {
@@ -386,7 +412,8 @@
       if (La.natural <= W - 2 && Lb.natural <= W - 2) { systems.length = 0; systems.push(a, b); }
     }
     const P = new Pen(sp);
-    const topPad = opt.label ? 3.4 * sp : pre ? 3.6 * sp : 2.6 * sp;
+    const chordY = opt.chords ? 2.6 * sp : 0;
+    const topPad = (opt.label ? 3.4 * sp : pre ? 3.6 * sp : 2.6 * sp) + chordY;
     const hasLyrics = notes.some(n => n.lyric) || (pre && filled(pre.lyric)) || (pre && opt.collect);
     const sysH = topPad + 4 * sp + (hasLyrics ? 3.2 * sp + fs * 1.3 : 2.4 * sp);
     let y0 = 0;
@@ -408,6 +435,8 @@
         drawBar(P, top, g.xd, 'double');
         drawKeySig(P, top, g.ks, opt.key);
         const vy = top - 2.6 * sp;
+        const cst = { last: -1e9 };
+        if (pre.chords) { drawChord(P, pn[0].x, top, pre.key, pre.chords[0], cst); drawChord(P, pn[1].x, top, opt.key, pre.chords[1], cst); }
         P.line(g.x0 - 0.6 * sp, vy, g.xd - 0.3 * sp, vy, 0.16 * sp);
         P.line(g.x0 - 0.6 * sp, vy, g.x0 - 0.6 * sp, vy + 1.6 * sp, 0.16 * sp);
         P.text(pre.label || '마지막 절', g.x0 - 0.1 * sp, vy + 1.25 * sp, fs * 0.6, 'start');
@@ -424,6 +453,15 @@
       // 단 끝 붙임줄 처리 (다음 단으로 넘어가는 붙임줄은 생략)
       placed.forEach((n, i) => { if (n.tieNext && i === placed.length - 1) n.tieNext = false; });
       drawNotes(P, top, placed);
+      // 코드: 마디마다 [박 위치(16분), 코드] — 그 시각의 음표 위에
+      const cst2 = { last: -1e9 };
+      if (opt.chords) meas.forEach(m => {
+        const list = opt.chords[m]; if (!list) return;
+        (Array.isArray(list) ? list : [[0, list]]).forEach(([off, c]) => {
+          const n = placed.find(q => q.t === m * 12 + off) || placed.find(q => q.measure === m);
+          if (n) drawChord(P, n.x, top, opt.key, c, cst2);
+        });
+      });
       const isLast = si === systems.length - 1;
       drawBar(P, top, xEnd, isLast ? (opt.endBar || 'single') : 'single');
       // 가사
@@ -585,7 +623,8 @@
     }));
 
     const P = new Pen(sp);
-    const topPad = 3.2 * sp + (tone.cadence.some(c => c.volta) ? 1.4 * sp : 0);
+    const chordY = opt.chords ? 2.6 * sp : 0;
+    const topPad = 3.2 * sp + (tone.cadence.some(c => c.volta) ? 1.4 * sp : 0) + chordY;
     const top = topPad;
     drawStaff(P, top, 0, xEnd);
     drawHeader(P, top, 0, tone.key, false);
@@ -602,6 +641,11 @@
       if (i > 0 && cad[i - 1].barAfter) drawBar(P, top, x - 1.3 * sp, cad[i - 1].barAfter);
     });
     drawNotes(P, top, notes.concat(placed));
+    if (opt.chords) {
+      const cst = { last: -1e9 };
+      recites.forEach((c, k) => drawChord(P, notes[k].x, top, tone.key, c.chord, cst));
+      placed.forEach(n => drawChord(P, n.x, top, tone.key, n.chord, cst));
+    }
     drawBar(P, top, xEnd, tone.endBar || 'single');
     // 도돌이 괄호 (volta)
     const vy = top - 2.6 * sp - (tone.cadence.some(c => c.fermata && c.volta) ? 1.2 * sp : 0);
@@ -691,19 +735,19 @@
   // 화답송 시편 (성기영) — A장조 기준 음도
   function psalmTones(key, modulate) {
     const A = {
-      key, centerDeg: -0.5, recite: [-3, -3], barBeforeCad: true, leadTo: 0, leadMode: 'end', endBar: 'single',
+      key, centerDeg: -0.5, recite: [{ deg: -3, dur: 'breve', chord: 'I' }, { deg: -3, dur: 'breve', chord: 'V' }], barBeforeCad: true, leadTo: 0, leadMode: 'end', endBar: 'single',
       cadence: [
-        { deg: -1, dur: 4, cell: 0 }, { deg: 0, dur: 4, cell: 1 }, { deg: 1, dur: 4, cell: 2, barAfter: 'single' },
-        { deg: 0, dur: 12, cell: 3, fermata: true }
+        { deg: -1, dur: 4, cell: 0, chord: 'V' }, { deg: 0, dur: 4, cell: 1 }, { deg: 1, dur: 4, cell: 2, barAfter: 'single' },
+        { deg: 0, dur: 12, cell: 3, fermata: true, chord: 'I' }
       ]
     };
     const B = {
       // 원본: 낭송 마디 | 늘임표 마디(라2 늘임표 … 시. 라) | 라 도# 시 | 라2.
-      key, centerDeg: -0.5, recite: [0, { deg: 0, dur: 8, fermata: true, cell: 0 }], leadTo: 1, endBar: 'single',
+      key, centerDeg: -0.5, recite: [{ deg: 0, dur: 'breve', chord: 'I' }, { deg: 0, dur: 8, fermata: true, cell: 0, chord: 'IV' }], leadTo: 1, endBar: 'single',
       cadence: [
         { deg: 1, dur: 3, cell: 1 }, { deg: 0, dur: 1, cell: 2, barAfter: 'single' },
-        { deg: 0, dur: 4, cell: 3 }, { deg: 2, dur: 4, cell: 4 }, { deg: 1, dur: 4, cell: 5, barAfter: 'single' },
-        { deg: 0, dur: 12, cell: 6 }
+        { deg: 0, dur: 4, cell: 3, chord: 'I/5' }, { deg: 2, dur: 4, cell: 4 }, { deg: 1, dur: 4, cell: 5, barAfter: 'single', chord: 'V7' },
+        { deg: 0, dur: 12, cell: 6, chord: 'I' }
       ]
     };
     if (modulate) {
@@ -726,6 +770,9 @@
 
   window.Music = {
     KEYS, KEY_ORDER, KEY_LABEL, keyUp, REFRAIN, SOLFA, FONT,
-    renderRefrain, renderChant, psalmTones, alleluiaTones, textW
+    renderRefrain, renderChant, psalmTones, alleluiaTones, textW, chordName,
+    // 화답송 코드 (마디별, [16분 위치, 코드]) — 성기영 곡
+    REFRAIN_CHORDS: ['I', 'V', 'V', 'I', 'I', 'IV', 'V', 'I'],
+    FINAL_CHORDS: ['I', 'V', 'V', 'I', 'I', 'IV', [[0, 'I/5'], [8, 'V7']], 'I']
   };
 })();

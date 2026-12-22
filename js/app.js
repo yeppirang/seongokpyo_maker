@@ -38,7 +38,7 @@
     commText: '우리 하느님의 구원을, 온 세상 땅끝마다 모두 보았네.',
     psalm: {
       title: '화답송', composer: '성기영', ref: '', image: '',
-      key: 'A', modulate: true, finalRefrain: true, numbers: true,
+      key: 'A', modulate: true, finalRefrain: true, numbers: true, chords: true,
       refrain: ['우', '', '리', '', '', '',
         '하', '느', '님', '-', '의', '',
         '구', '', '원', '', '을', '',
@@ -122,7 +122,11 @@
       if (!m[2] && rec) { const ws = rec.split(/\s+/); lead = ws.pop(); rec = ws.join(' '); }
       return which === 0 ? { rec, lead, cells: ['하', '-', '여', end] } : { rec, lead, cells: ['하', '-', '여', '', end] };
     }
-    return which === 0 ? splitTail(t, 4, 1) : splitTail(t, 5, null);
+    if (which === 0) return splitTail(t, 4, 1);
+    // 둘째 줄: 솔을 길게 끄는 자리(붙임줄)는 비워 두고 4음절 — 예: 들 려 왔(솔~) 네
+    const r = splitTail(t, 4, null);
+    r.cells = [r.cells[0], r.cells[1], r.cells[2], '', r.cells[3]];
+    return r;
   }
   function cleanCells(cells) { return cells.map(c => stripEnd(c) || c); }
 
@@ -468,6 +472,7 @@
           field('조성', 'psalm.key', { select: keyOpts }),
           field('마지막 절에서 반음 올리기 (원본 마지막 줄 포함)', 'psalm.modulate', { type: 'checkbox', cls: 'chk' }),
           field('절 번호 표시', 'psalm.numbers', { type: 'checkbox', cls: 'chk' }),
+          field('반주 코드 표시', 'psalm.chords', { type: 'checkbox', cls: 'chk' }),
           imagePicker('psalm.image', '화답송 전체를 이미지로'))));
     buildAlleluiaEditor($('#al-editor'));
     buildRefrainEditor($('#rf-editor'));

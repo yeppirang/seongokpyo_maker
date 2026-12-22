@@ -99,7 +99,8 @@
       scores.push({ name: '복음환호송', parts: [a, b] });
     }
     let regs;
-    const build = gs => {
+    const build = (gs, gap) => {
+      gap = gap || 0;
       let s = '', y = MT;
       regs = [];
       const E = (key, x, y, w, fs, o) => regs.push(Object.assign({ key, x, y, w, fs, align: 'left' }, o || {}));
@@ -143,7 +144,7 @@
         s += T(vx + vw / 2, by, v, fitSize(v, 15, vw - 12, 'bold'), { anchor: 'middle', bold: true });
         E('songs.' + k, vx + vw / 2, by, vw - 8, 15, { align: 'center', bold: true });
       });
-      y += tableH + 10;
+      y += tableH + 10 + gap;
       // 독서
       [['제1독서', 'reading1'], ['제2독서', 'reading2']].forEach(([lab, k], i) => {
         const x = ML + i * CW / 2;
@@ -151,12 +152,12 @@
         s += T(x, y + 34, S[k], 14);
         E(k, x - 2, y + 34, CW / 2 - 20, 14, { hint: lab + ' (없으면 비움)' });
       });
-      y += 46;
+      y += 46 + gap;
       // 복음환호송
       s += T(ML, y + 15, '† 복음환호송', 15, { bold: true }); y += 22;
       if (alleluia.image) { const b = imageBlock(alleluia.image, ML, y); s += b.svg; y += b.h; }
       else alleluia.list.forEach(sc => { s += place(sc, ML, y, regs); y += sc.height; });
-      y += 6;
+      y += 6 + gap;
       // 복음
       s += T(ML, y + 15, '† 복음' + (S.gospelRef ? ` (${S.gospelRef})` : ''), 15, { bold: true });
       E('gospelRef', ML + tw('† 복음 (', 15, 'bold'), y + 15, 200, 15, { bold: true, hint: '복음 출처' });
@@ -169,7 +170,7 @@
       s += T(ML, y + 18, S.gospelEnd, 14); E('gospelEnd', ML - 2, y + 18, 300, 14); y += 28;
       // 영성체송
       if (true) {
-        y += 8;
+        y += 8 + gap;
         s += T(ML, y + 15, '† 영성체송' + (S.commRef ? `(${S.commRef})` : ''), 15, { bold: true });
         E('commRef', ML + tw('† 영성체송(', 15, 'bold'), y + 15, 220, 15, { bold: true, hint: '영성체송 출처' });
         y += 22;
@@ -185,6 +186,9 @@
     if (S.gospelSize === 'auto') {
       while (res.bottom > PH - MT && gs > 9.5) { gs -= 0.25; res = build(gs); }
     }
+    // 복음이 짧아 자리가 남으면 표·독서·복음환호송·복음·영성체송 사이를 고르게 벌림 (사이당 최대 36px)
+    const spare = PH - MT - 6 - res.bottom;
+    if (spare > 8) { const g = Math.min(36, spare / 4); const r2 = build(gs, g); if (r2.bottom <= PH - MT) res = r2; }
     return { svg: wrapPage(res.svg), overflow: res.bottom > PH - MT + 1, gospelSize: gs, scores, regions: regs };
   }
 
@@ -216,14 +220,15 @@
     } else {
       const baseSet = new Set(M.REFRAIN.baseStarts);
       const hints = M.REFRAIN.deg.map((d, k) => baseSet.has(k) ? M.SOLFA[d] : '·');
-      const rf = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single', keyPrefix: 'psalm.refrain.', hints });
+      const ch = P.chords !== false;
+      const rf = withRegions(op => M.renderRefrain(op), { cells: P.refrain, key: P.key, width: CW, sp: 8, fs: 15, withTime: true, endBar: 'single', keyPrefix: 'psalm.refrain.', hints, chords: ch ? M.REFRAIN_CHORDS : null });
       if (P.refrainText) regs.push({ key: '__refrainNote', note: '후렴 가사: ' + P.refrainText + '  (칸에 나눠 입력)', x: ML, y: y + 2, fs: 12 });
       s += place(rf, ML, y, regs); y += rf.height; scores.push({ name: '화답송-후렴', parts: [rf] });
       const rows = P.verses;
       if (rows.length) {
         nRows = rows.length * 2;
         const Tn = M.psalmTones(P.key, P.modulate);
-        const co = { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3, rowF };
+        const co = { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3, rowF, chords: ch };
         const rowsA = rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells, path: `psalm.verses.${i}.a`, autoKind: 'pa' }));
         const rowsB = rows.map((v, i) => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells, path: `psalm.verses.${i}.b`, autoKind: 'pb' }));
         // 앞줄·뒷줄 둘째 마디 시작(세로줄)을 같은 위치에 — 원본처럼 마디 나뉨이 비슷하게
@@ -259,7 +264,7 @@
         if (P.modulate) {
           // 원본 그대로: '마지막 절' 마디(원래 조) ‖ 반음 올린 후렴 선율 (가사 없음)
           const fr = withRegions(op => M.renderRefrain(op), { cells: Array(48).fill(''), key: M.keyUp(P.key, 1), width: CW, sp: 8, fs: 14, withTime: false, endBar: 'final',
-            prefix: { key: P.key } });
+            prefix: { key: P.key, chords: ch ? ['I', 'V7'] : null }, chords: ch ? M.FINAL_CHORDS : null });
           y += 2 + g; s += place(fr, ML, y, regs); y += fr.height;
           scores.push({ name: '화답송-마지막후렴', parts: [fr] });
         }
