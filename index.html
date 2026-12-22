@@ -14,21 +14,32 @@
   <button id="btn-missa" title="굿뉴스 매일미사 내용으로 채우기">매일미사 불러오기</button>
   <label class="tb">전례색 <select id="tb-color"><option>백</option><option>녹</option><option>자</option><option>홍</option><option>장미</option><option value="">없음</option></select></label>
   <div class="actions">
-    <button id="btn-undo" title="되돌리기 (Ctrl/⌘+Z)" disabled>↶ 되돌리기</button>
-    <button id="btn-redo" title="다시 하기 (Ctrl/⌘+Shift+Z)" disabled>↷</button>
+    <button id="btn-undo" class="icon" title="되돌리기 (Ctrl/⌘+Z)" aria-label="되돌리기" disabled>↶</button>
+    <button id="btn-redo" class="icon" title="다시 하기 (Ctrl/⌘+Shift+Z)" aria-label="다시 하기" disabled>↷</button>
     <span class="divider"></span>
-    <button id="btn-preview" title="입력 칸·버튼을 숨기고 인쇄될 모양 그대로 보기 (P)">미리보기</button>
-    <button id="btn-pdf" class="primary" title="1쪽+화답송 2쪽짜리 PDF 바로 저장">PDF 저장</button>
-    <button id="btn-png1">1쪽 PNG</button>
-    <button id="btn-png2">화답송 PNG</button>
-    <button id="btn-scores" title="복음환호송·화답송 악보를 각각 PNG로 (PPT에 붙여넣기용)">악보만 PNG</button>
+    <button id="btn-pdf" class="primary" title="선곡표 2쪽을 PDF로 바로 저장">PDF 저장</button>
+    <div class="menu">
+      <button class="menu-btn" type="button">이미지 저장 ▾</button>
+      <div class="menu-list">
+        <button id="btn-png1">1쪽 (선곡표)</button>
+        <button id="btn-png2">2쪽 (화답송)</button>
+        <button id="btn-scores" title="복음환호송·화답송 악보를 각각 PNG로">악보만 (PPT 붙여넣기용)</button>
+      </div>
+    </div>
     <button id="btn-print" title="프린터로 바로 인쇄">인쇄</button>
-    <span class="divider"></span>
-    <button id="btn-json" title="이번 주 내용을 파일로 저장">저장(.json)</button>
-    <label class="btn">불러오기<input id="file-json" type="file" accept=".json,application/json" hidden></label>
-    <button id="btn-new">새로 만들기</button>
-    <button id="btn-example">예시</button>
-    <button id="btn-panel" title="조성·절 추가·시편 붙여넣기 등 설정">설정 패널</button>
+    <div class="menu">
+      <button class="menu-btn icon" type="button" title="더 보기" aria-label="더 보기">⋯</button>
+      <div class="menu-list right">
+        <button id="btn-preview" title="입력 칸·버튼을 숨기고 인쇄될 모양 그대로 보기">미리보기 <span class="kbd">P</span></button>
+        <button id="btn-panel" title="조성·절 추가·시편 붙여넣기 등">설정 패널</button>
+        <hr>
+        <button id="btn-json" title="이번 주 내용을 파일로 저장">파일로 저장 (.json)</button>
+        <label class="btn">파일 불러오기<input id="file-json" type="file" accept=".json,application/json" hidden></label>
+        <hr>
+        <button id="btn-new">새로 만들기</button>
+        <button id="btn-example">예시 불러오기</button>
+      </div>
+    </div>
   </div>
 </header>
 <main class="layout">

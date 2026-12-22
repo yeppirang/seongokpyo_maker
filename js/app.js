@@ -805,8 +805,10 @@
     // 미리보기: 입력 칸·버튼을 숨기고 저장/인쇄될 모양 그대로
     const setPreview = on => {
       document.body.classList.toggle('preview-mode', on);
-      $('#btn-preview').classList.toggle('on', on);
-      $('#btn-preview').textContent = on ? '편집으로 돌아가기' : '미리보기';
+      $('#btn-preview').firstChild.textContent = on ? '편집으로 돌아가기 ' : '미리보기 ';
+      let back = document.getElementById('pv-back');
+      if (on && !back) { back = h('button', { id: 'pv-back', class: 'primary pv-back', type: 'button', onclick: () => setPreview(false) }, '편집으로 돌아가기 (Esc)'); document.body.append(back); }
+      if (!on && back) back.remove();
       if (on && document.activeElement) document.activeElement.blur();
     };
     $('#btn-preview').addEventListener('click', () => setPreview(!document.body.classList.contains('preview-mode')));
@@ -816,6 +818,15 @@
       if (e.key === 'p' || e.key === 'P') { e.preventDefault(); setPreview(!document.body.classList.contains('preview-mode')); }
       else if (e.key === 'Escape' && document.body.classList.contains('preview-mode')) setPreview(false);
     });
+    // 메뉴 열고 닫기
+    document.querySelectorAll('.menu-btn').forEach(b => b.addEventListener('click', e => {
+      const m = b.parentNode, was = m.classList.contains('open');
+      document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open'));
+      if (!was) m.classList.add('open');
+      e.stopPropagation();
+    }));
+    document.addEventListener('click', e => { if (!e.target.closest('.menu-list')) document.querySelectorAll('.menu.open').forEach(x => x.classList.remove('open')); });
+    document.querySelectorAll('.menu-list button, .menu-list label').forEach(x => x.addEventListener('click', () => setTimeout(() => document.querySelectorAll('.menu.open').forEach(m => m.classList.remove('open')), 0)));
     $('#btn-undo').addEventListener('click', undo);
     $('#btn-redo').addEventListener('click', redo);
     document.addEventListener('keydown', e => {

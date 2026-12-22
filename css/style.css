@@ -177,4 +177,17 @@ button:disabled { opacity: .6; cursor: progress; }
 /* 미리보기 모드 */
 body.preview-mode .edit-layer, body.preview-mode .howto, body.preview-mode .missa-banner { display: none !important; }
 body.preview-mode .preview { background: #e4e7ec; }
-#btn-preview.on { background: #1d2125; color: #fff; border-color: #1d2125; }
+
+
+/* 도구 막대 메뉴 */
+button.icon { padding: 4px 9px; font-size: 16px; line-height: 1.2; }
+.menu { position: relative; }
+.menu-list { display: none; position: absolute; top: calc(100% + 4px); left: 0; min-width: 200px; background: #fff; border: 1px solid var(--line);
+  border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 4px; z-index: 20; }
+.menu-list.right { left: auto; right: 0; }
+.menu.open .menu-list { display: block; }
+.menu-list button, .menu-list .btn { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; border-radius: 6px; }
+.menu-list button:hover, .menu-list .btn:hover { background: #f0f3f8; }
+.menu-list hr { border: 0; border-top: 1px solid var(--line); margin: 4px 2px; }
+.menu-list .kbd { float: right; font-size: 11px; color: #8a96a8; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.pv-back { position: fixed; right: 20px; bottom: 20px; z-index: 30; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
