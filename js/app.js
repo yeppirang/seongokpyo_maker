@@ -802,6 +802,20 @@
       }
     });
     lastSnap = JSON.stringify(S);
+    // 미리보기: 입력 칸·버튼을 숨기고 저장/인쇄될 모양 그대로
+    const setPreview = on => {
+      document.body.classList.toggle('preview-mode', on);
+      $('#btn-preview').classList.toggle('on', on);
+      $('#btn-preview').textContent = on ? '편집으로 돌아가기' : '미리보기';
+      if (on && document.activeElement) document.activeElement.blur();
+    };
+    $('#btn-preview').addEventListener('click', () => setPreview(!document.body.classList.contains('preview-mode')));
+    document.addEventListener('keydown', e => {
+      const a = document.activeElement, typing = a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT');
+      if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === 'p' || e.key === 'P') { e.preventDefault(); setPreview(!document.body.classList.contains('preview-mode')); }
+      else if (e.key === 'Escape' && document.body.classList.contains('preview-mode')) setPreview(false);
+    });
     $('#btn-undo').addEventListener('click', undo);
     $('#btn-redo').addEventListener('click', redo);
     document.addEventListener('keydown', e => {

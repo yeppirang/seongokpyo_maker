@@ -173,3 +173,8 @@ button:disabled { opacity: .6; cursor: progress; }
 .ed-btn.fsz { padding: 0 5px; font-size: 11px; line-height: 18px; border-style: solid; opacity: .55; }
 .ed-btn.fsz:hover { opacity: 1; }
 .ed-note.fszv { background: none; color: #8a96a8; padding: 0; }
+
+/* 미리보기 모드 */
+body.preview-mode .edit-layer, body.preview-mode .howto, body.preview-mode .missa-banner { display: none !important; }
+body.preview-mode .preview { background: #e4e7ec; }
+#btn-preview.on { background: #1d2125; color: #fff; border-color: #1d2125; }
