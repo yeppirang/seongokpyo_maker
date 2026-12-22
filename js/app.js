@@ -24,7 +24,7 @@
     reading1: '이사야 52,7-10',
     reading2: '히브리서 1,1-6',
     alleluia: {
-      key: 'F', image: '',
+      key: 'F', image: '', fontSize: 14.5,
       lines: [
         { rec: '거룩한 날이 우리에게 밝았네. 민족들아, 어서 와 주님을', lead: '경배', cells: ['하', '-', '여', '라'] },
         { rec: '오늘 큰 빛이 땅', cells: ['위', '에', '내', '린', '다'] }
@@ -38,7 +38,7 @@
     commText: '우리 하느님의 구원을, 온 세상 땅끝마다 모두 보았네.',
     psalm: {
       title: '화답송', composer: '성기영', ref: '', image: '',
-      key: 'A', modulate: true, finalRefrain: true, numbers: true, chords: true,
+      key: 'A', modulate: true, finalRefrain: true, numbers: true, chords: true, fontSize: 14,
       refrain: ['우', '', '리', '', '', '',
         '하', '느', '님', '-', '의', '',
         '구', '', '원', '', '을', '',
@@ -466,6 +466,7 @@
         h('div', { id: 'al-editor' }),
         h('details', null, h('summary', null, '조성 · 이미지로 대체'),
           field('조성', 'alleluia.key', { select: keyOpts }),
+          field('글자 크기', 'alleluia.fontSize', { select: [['13','13px'],['14','14px'],['14.5','14.5px (기본)'],['15','15px'],['16','16px'],['17','17px']] }),
           imagePicker('alleluia.image', '악보 이미지'))),
       sec('복음',
         field('출처', 'gospelRef', { ph: '요한 1,1-18' }),
@@ -493,6 +494,7 @@
           field('마지막 절에서 반음 올리기 (원본 마지막 줄 포함)', 'psalm.modulate', { type: 'checkbox', cls: 'chk' }),
           field('절 번호 표시', 'psalm.numbers', { type: 'checkbox', cls: 'chk' }),
           field('반주 코드 표시', 'psalm.chords', { type: 'checkbox', cls: 'chk' }),
+          field('시편 가사 글자 크기', 'psalm.fontSize', { select: [['12','12px'],['13','13px'],['14','14px (기본)'],['15','15px'],['16','16px'],['17','17px']] }),
           imagePicker('psalm.image', '화답송 전체를 이미지로'))));
     buildAlleluiaEditor($('#al-editor'));
     buildRefrainEditor($('#rf-editor'));
@@ -785,6 +787,12 @@
     $('#pages').addEventListener('click', e => {
       const b = e.target.closest('.ed-btn');
       if (b && b.dataset.key === '__addVerse') { flushHistory(); S.psalm.verses.push(newVerse()); buildEditor(); changed(true); renderPages(); }
+      if (b && b.dataset.key.startsWith('__fs.')) {
+        const [, which, dir] = b.dataset.key.split('.');
+        const obj = which === 'psalm' ? S.psalm : S.alleluia, def = which === 'psalm' ? 14 : 14.5;
+        const v = Math.min(18, Math.max(11, (+obj.fontSize || def) + (dir === '+' ? 0.5 : -0.5)));
+        flushHistory(); obj.fontSize = v; buildEditor(); changed(true); renderPages();
+      }
       if (b && b.dataset.key === '__addMed') { flushHistory(); S.medOn = true; changed(true); renderPages(); setTimeout(() => focusKey('songs.meditation'), 30); }
       if (b && b.dataset.key === '__delMed') { flushHistory(); S.medOn = false; S.songs.meditation = ''; buildEditor(); changed(true); renderPages(); }
       if (b && b.dataset.key.startsWith('__delVerse.')) {

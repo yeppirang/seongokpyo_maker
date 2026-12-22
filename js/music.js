@@ -621,8 +621,8 @@
       colW = colW.map(w => Math.max(breveSpace, room * w / tot));
     }
     // 칸보다 긴 글: 조금(최대 10%) 줄이고, 그래도 넘치면 그 칸 안에서 두 줄로
-    const fitAll = Math.min(1, ...colW.map((w, k) => (w - 0.6 * sp) / Math.max(1, natW[k] - 0.6 * sp)));
-    size = recFs * Math.max(0.9, fitAll);
+    // 글자 크기는 모든 줄이 같게 (줄이지 않고, 넘치면 그 마디 안에서 줄을 바꿈)
+    size = recFs;
     const colX = [xb];
     for (let k = 1; k < K; k++) colX.push(colX[k - 1] + colW[k - 1] + colBar);
     const meta = { xb, recLimit, natW, colBar, barX: K > 1 ? colX[1] - colBar / 2 : null, minCol: breveSpace };
@@ -643,7 +643,7 @@
       // 두 줄까지(직접 줄바꿈한 만큼은 허용): 넘치면 그 칸만 글자를 더 줄임
       let sz = size, ls = layoutText(t, sz, w);
       const maxL = Math.max(2, forced);
-      while (ls.length > maxL && sz > recFs * 0.72) { sz -= 0.5; ls = layoutText(t, sz, w); }
+      // (같은 크기를 유지 — 줄 수만 늘어남)
       return { lines: ls, size: sz };
     }));
 

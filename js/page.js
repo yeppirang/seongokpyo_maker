@@ -91,7 +91,8 @@
     if (S.alleluia.image) alleluia = { image: { src: S.alleluia.image, w: S.alleluia.imageW, h: S.alleluia.imageH } };
     else {
       const Tn = M.alleluiaTones(S.alleluia.key);
-      const o = { width: CW, sp: 7.5, fs: 14.5, recFs: 14.5, cadScale: 1.6, gapF: 0.3 };
+      const af = +S.alleluia.fontSize || 14.5;
+      const o = { width: CW, sp: 7.5, fs: af, recFs: af, cadScale: 1.6, gapF: 0.3 };
       const L = S.alleluia.lines;
       const a = withRegions(op => M.renderChant(Tn.A, [Object.assign({ path: 'alleluia.lines.0', autoKind: 'al0' }, L[0])], op), o);
       const b = withRegions(op => M.renderChant(Tn.B, [Object.assign({ path: 'alleluia.lines.1', autoKind: 'al1' }, L[1])], op), o);
@@ -158,7 +159,13 @@
       });
       y += 46 + gap;
       // 복음환호송
-      s += T(ML, y + 15, '† 복음환호송', 15, { bold: true }); y += 22;
+      s += T(ML, y + 15, '† 복음환호송', 15, { bold: true });
+      if (!alleluia.image) {
+        regs.push({ key: '__fs.alleluia.-', x: ML + 120, y: y + 1, w: 26, fs: 12, button: '가−', cls: 'fsz', title: '복음환호송 글자 작게' });
+        regs.push({ key: '__fs.alleluia.+', x: ML + 150, y: y + 1, w: 26, fs: 12, button: '가+', cls: 'fsz', title: '복음환호송 글자 크게' });
+        regs.push({ key: '__fsv.alleluia', note: (+S.alleluia.fontSize || 14.5) + 'px', cls: 'fszv', x: ML + 182, y: y + 4, fs: 11 });
+      }
+      y += 22;
       if (alleluia.image) { const b = imageBlock(alleluia.image, ML, y); s += b.svg; y += b.h; }
       else alleluia.list.forEach(sc => { s += place(sc, ML, y, regs); y += sc.height; });
       y += 6 + gap;
@@ -217,6 +224,11 @@
     s += T(ML + CW, y + 14, P.composer, 15, { anchor: 'end' });
     E('psalm.ref', ML - 2, y + 14, 420, 15, { hint: '부제 (예: 시편 98)' });
     E('psalm.composer', ML + CW + 2, y + 14, 160, 15, { align: 'right', hint: '작곡' });
+    if (!P.image) {
+      regs.push({ key: '__fs.psalm.-', x: ML + CW / 2 + 70, y: y - 26, w: 26, fs: 12, button: '가−', cls: 'fsz', title: '시편 가사 글자 작게' });
+      regs.push({ key: '__fs.psalm.+', x: ML + CW / 2 + 100, y: y - 26, w: 26, fs: 12, button: '가+', cls: 'fsz', title: '시편 가사 글자 크게' });
+      regs.push({ key: '__fsv.psalm', note: '시편 가사 ' + (+P.fontSize || 14) + 'px', cls: 'fszv', x: ML + CW / 2 + 132, y: y - 23, fs: 11 });
+    }
     y += 24 + g * 0.5;
     let nRows = 0;
     if (P.image) {
@@ -233,7 +245,8 @@
       if (rows.length) {
         nRows = rows.length * 2;
         const Tn = M.psalmTones(P.key, P.modulate);
-        const co = { width: CW, sp: 8, fs: 14, recFs: 14, cadScale: 0.8, gapF: 0.3, rowF, chords: ch };
+        const pf = +P.fontSize || 14;
+        const co = { width: CW, sp: 8, fs: pf, recFs: pf, cadScale: 0.8, gapF: 0.3, rowF, chords: ch };
         const rowsA = rows.map((v, i) => ({ num: i + 1, rec: v.a.rec, rec2: v.a.rec2, lead: v.a.lead, cells: v.a.cells, path: `psalm.verses.${i}.a`, autoKind: 'pa' }));
         const rowsB = rows.map((v, i) => ({ num: '', rec: v.b.rec, lead: v.b.lead, cells: v.b.cells, path: `psalm.verses.${i}.b`, autoKind: 'pb' }));
         // 앞줄·뒷줄 둘째 마디 시작(세로줄)을 같은 위치에 — 원본처럼 마디 나뉨이 비슷하게
@@ -271,7 +284,7 @@
         // 절마다 삭제 버튼 (왼쪽 여백, 화면에서만)
         rows.forEach((_, i) => {
           const r = regs.find(q => q.key === `psalm.verses.${i}.a.rec`);
-          if (r) regs.push({ key: '__delVerse.' + i, x: r.x - 3 - tw((i + 1) + '.', 13) - 28, y: r.y - 15, w: 22, fs: 12, button: '×', cls: 'del', title: (i + 1) + '절 지우기 (Ctrl/⌘+Z로 되돌리기)' });
+          if (r) regs.push({ key: '__delVerse.' + i, x: r.x - 3 - tw((i + 1) + '.', (+P.fontSize || 14) * 0.92) - 28, y: r.y - 15, w: 22, fs: 12, button: '×', cls: 'del', title: (i + 1) + '절 지우기 (Ctrl/⌘+Z로 되돌리기)' });
         });
         scores.push({ name: '화답송-시편', parts: [A, B] });
         if (P.modulate) {
