@@ -622,7 +622,7 @@
     el.addEventListener('focus', () => {
       geom(el);
       // 후렴 칸을 누르면 악보의 그 마디를 표시
-      document.querySelectorAll('.ed-mbox').forEach(b => b.classList.toggle('on', el._r && el._r.grid && +b.dataset.m === el._r.m));
+      document.querySelectorAll('.ed-mbox').forEach(b => b.classList.toggle('on', !!(el._r && el._r.grid && +b.dataset.m === el._r.m)));
     });
     el.addEventListener('input', () => {
       const r = el._r; let v = el.value;
