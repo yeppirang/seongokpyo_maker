@@ -774,6 +774,67 @@
     buildEditor(); changed(true); renderPages();
   }
 
+  /* ================= 공유 링크 (내용을 주소 #s= 뒤에 압축해서 담음, 서버 없음) ================= */
+  const b64u = {
+    enc: bytes => { let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
+    dec: str => { const bin = atob(str.replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(bin, c => c.charCodeAt(0)); }
+  };
+  async function pipe(bytes, Stream, fmt) {
+    const res = new Response(new Blob([bytes]).stream().pipeThrough(new Stream(fmt)));
+    return new Uint8Array(await res.arrayBuffer());
+  }
+  function shareState() {
+    const c = JSON.parse(JSON.stringify(S));
+    let dropped = false;
+    [c.alleluia, c.psalm].forEach(o => { if (o && o.image) { o.image = ''; o.imageW = o.imageH = 0; dropped = true; } });
+    delete c.medOn;
+    return { c, dropped };
+  }
+  async function makeShareURL() {
+    const { c, dropped } = shareState();
+    const raw = new TextEncoder().encode(JSON.stringify(c));
+    let code;
+    if (window.CompressionStream) code = 'z' + b64u.enc(await pipe(raw, CompressionStream, 'deflate-raw'));
+    else code = 'j' + b64u.enc(raw);
+    return { url: location.origin + location.pathname + '#s=' + code, dropped };
+  }
+  async function readShareHash() {
+    const m = location.hash.match(/^#s=([zj])([A-Za-z0-9_-]+)$/);
+    if (!m) return null;
+    let bytes = b64u.dec(m[2]);
+    if (m[1] === 'z') {
+      if (!window.DecompressionStream) throw new Error('이 브라우저는 공유 링크를 열 수 없어요 (브라우저를 업데이트해 주세요)');
+      bytes = await pipe(bytes, DecompressionStream, 'deflate-raw');
+    }
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  async function copyShare(btn) {
+    const { url, dropped } = await makeShareURL();
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch (e) {}
+    if (!ok) { window.prompt('아래 링크를 복사하세요', url); }
+    setStatus((ok ? '공유 링크를 복사했어요' : '공유 링크') + ` (${url.length.toLocaleString()}자). 받은 사람은 이 선곡표를 열어서 자기 화면에서 고칠 수 있어요.` + (dropped ? ' 대체 이미지는 링크에 안 들어가요.' : ''));
+  }
+  const BACKUP_KEY = STORE_KEY + '-before-share';
+  async function openFromHash() {
+    let data;
+    try { data = await readShareHash(); } catch (e) { setStatus('⚠ 공유 링크를 읽지 못했어요: ' + e.message); return; }
+    if (!data) return;
+    // 내 작업은 따로 보관해 두고 공유받은 선곡표를 엶
+    try { localStorage.setItem(BACKUP_KEY, JSON.stringify(S)); } catch (e) {}
+    flushHistory();
+    S = mergeDefaults(data);
+    history.replaceState(null, '', location.pathname + location.search);
+    buildEditor(); changed(true); renderPages();
+    const b = $('#missa-banner');
+    b.innerHTML = '';
+    b.append('공유 링크로 받은 선곡표를 열었어요.', h('button', { type: 'button', onclick: () => {
+      try { const old = localStorage.getItem(BACKUP_KEY); if (old) { flushHistory(); S = mergeDefaults(JSON.parse(old)); buildEditor(); changed(true); renderPages(); } } catch (e) {}
+      b.hidden = true;
+    } }, '내 이전 작업으로 돌아가기'));
+    b.hidden = false;
+  }
+
   /* ================= 시작 ================= */
   function init() {
     buildEditor();
@@ -786,6 +847,9 @@
     $('#btn-png1').addEventListener('click', e => busy(e.currentTarget, () => exportPNG('p1', '_1쪽')));
     $('#btn-png2').addEventListener('click', e => busy(e.currentTarget, () => exportPNG('p2', '_2쪽_화답송')));
     $('#btn-json').addEventListener('click', exportJSON);
+    $('#btn-share').addEventListener('click', e => busy(e.currentTarget, () => copyShare(e.currentTarget)));
+    openFromHash();
+    window.addEventListener('hashchange', openFromHash);
     $('#file-json').addEventListener('change', e => { if (e.target.files[0]) importJSON(e.target.files[0]); e.target.value = ''; });
     $('#btn-example').addEventListener('click', () => { if (confirm('지금 내용을 지우고 예시(2026.12.25)를 불러올까요?')) { flushHistory(); S = makeExample(); buildEditor(); renderPages(); changed(true); } });
     $('#btn-new').addEventListener('click', () => { if (confirm('새 선곡표를 시작할까요? (후렴·복음환호송 선율 설정은 유지돼요)')) { const keep = { psalm: S.psalm, alleluia: S.alleluia, title: S.title, choir: S.choir, choirSub: S.choirSub }; flushHistory(); S = blankState(); S.title = keep.title; S.choir = keep.choir; S.choirSub = keep.choirSub; S.psalm.key = keep.psalm.key; S.psalm.composer = keep.psalm.composer; S.alleluia.key = keep.alleluia.key; buildEditor(); renderPages(); changed(true); } });
