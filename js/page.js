@@ -232,7 +232,7 @@
       regs.push({ key: '__fs.psalm.+', x: ML + CW / 2 + 100, y: y - 26, w: 26, fs: 12, button: '가+', cls: 'fsz', title: '시편 가사 글자 크게' });
       regs.push({ key: '__fsv.psalm', note: '시편 가사 ' + (+P.fontSize || 14) + 'px', cls: 'fszv', x: ML + CW / 2 + 132, y: y - 23, fs: 11 });
     }
-    y += 24 + g * 0.5;
+    y += 24 + g;
     let nRows = 0;
     if (P.image) {
       const b = imageBlock({ src: P.image, w: P.imageW, h: P.imageH }, ML, y); s += b.svg; y += b.h;
@@ -279,7 +279,7 @@
         const A = withRegions(op => M.renderChant(Tn.A, rowsA, op), Object.assign({ numbers: P.numbers, forceCols: [xA], tailPad: tailPadA }, co));
         const B = withRegions(op => M.renderChant(Tn.B, rowsB, op), Object.assign({ forceCols: [xB] }, co));
         y += 8 + g; const yA = y; s += place(A, ML, y, regs); y += A.height;
-        y += g * 0.7; const yB = y; s += place(B, ML, y, regs); y += B.height;
+        y += g; const yB = y; s += place(B, ML, y, regs); y += B.height;
         const cb = A0.colBar / 2;
         if (A.meta.barX != null) regs.push({ key: '__splitA', handle: true, field: 'splitA', x: ML + A.meta.barX, y: yA + A.meta.top - 6, h: 44, min: ML + aMin - cb, max: ML + aMax - cb });
         if (B.meta.barX != null) regs.push({ key: '__splitB', handle: true, field: 'splitB', x: ML + B.meta.barX, y: yB + B.meta.top - 6, h: 44, min: ML + bMin - cb, max: ML + bMax - cb });
@@ -305,11 +305,12 @@
     const limit = PH - MT - 10;
     const spare = limit - res.y;
     if (spare > 20 && !P.image) {
-      const rowUnit = 14 * 1.85;
-      // 남는 공간의 절반은 가사 줄 간격(최대 1.6배), 나머지는 단 사이 (단 사이 최대 70px)
-      const rowF = res.nRows ? Math.min(1.7, 1 + (spare * 0.7) / (res.nRows * rowUnit)) : 1;
+      const rowUnit = (+P.fontSize || 14) * 1.85;
+      // 남는 공간: 절반은 시편 가사 줄 간격(최대 1.6배)에, 나머지는 제목·후렴·앞줄·뒷줄·마지막 줄 사이에 똑같이 나눔
+      const rowF = res.nRows ? Math.min(1.8, 1 + (spare * 0.5) / (res.nRows * rowUnit)) : 1;
       const usedRows = res.nRows * rowUnit * (rowF - 1);
-      const g = Math.min(26, Math.max(0, (spare - usedRows) / 3.2));
+      const slots = P.modulate ? 4 : 3;   // 사이 칸 수 (맨 아래는 페이지 여백만)
+      const g = Math.min(90, Math.max(0, (spare - usedRows) / slots));
       res = build(rowF, g);
       if (res.y > limit) res = build(1, 0);
     }
