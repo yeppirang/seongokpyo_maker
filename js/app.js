@@ -109,9 +109,10 @@
   }
   function autoPsalmB(text) {
     const r = splitTail(text, 6, 3);
-    const words = r.rec.split(/\s+/).filter(Boolean);
-    const ferm = words.pop() || '';
-    return { rec: words.join(' '), lead: r.lead, cells: [ferm].concat(r.cells) };
+    // 첫줄과 같은 기준으로 낭송 마디 / 늘임표 마디에 반반쯤 나눔
+    let [a, b] = splitRec(r.rec);
+    if (!b) { const words = a.split(/\s+/).filter(Boolean); b = words.pop() || ''; a = words.join(' '); }
+    return { rec: a, lead: r.lead, cells: [b].concat(r.cells) };
   }
   function autoAlleluia(text, which) {
     const t = text.trim();
