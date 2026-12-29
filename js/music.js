@@ -546,7 +546,7 @@
         const beat = Math.floor(c.t / 4);
         const g = [];
         let j = i;
-        while (j < cad.length && cad[j].dur < 4 && Math.floor(cad[j].t / 4) === beat && cad[j].t + cad[j].dur <= beat * 4 + 4 && (j === i || !cad[j - 1].barAfter)) { g.push(cad[j]); j++; }
+        while (j < cad.length && cad[j].dur < 4 && (tone.beamRun || Math.floor(cad[j].t / 4) === beat) && (tone.beamRun || cad[j].t + cad[j].dur <= beat * 4 + 4) && (j === i || !cad[j - 1].barAfter)) { g.push(cad[j]); j++; }
         if (g.length >= 2) { bid++; g.forEach(n => { n.beam = bid; }); }
         i = Math.max(j, i + 1);
       } else i++;
@@ -786,10 +786,10 @@
   // 복음환호송 — F장조 기준 (도=F)
   function alleluiaTones(key) {
     return {
-      A: { key, centerDeg: 1.5, recite: 2, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
+      A: { key, centerDeg: 1.5, beamRun: true, recite: 2, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
         { deg: 2, dur: 2, cell: 0 }, { deg: 3, dur: 2, cell: 1 }, { deg: 1, dur: 2, cell: 2 }, { deg: 2, dur: 4, cell: 3 }] },
       // 둘째 줄 낭송음은 솔 (첫 줄은 라)
-      B: { key, centerDeg: 1.5, recite: 1, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
+      B: { key, centerDeg: 1.5, beamRun: true, recite: 1, leadTo: 0, leadMode: 'end', endBar: 'single', cadence: [
         { deg: 3, dur: 2, cell: 0 }, { deg: 2, dur: 2, cell: 1 }, { deg: 1, dur: 2, cell: 2, tieIfEmpty: true },
         { deg: 1, dur: 4, cell: 3, fermata: true, barAfter: 'single' }, { deg: 0, dur: 12, cell: 4 }] }
     };

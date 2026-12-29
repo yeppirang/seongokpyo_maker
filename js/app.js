@@ -814,6 +814,8 @@
     const dateChanged = R.date && R.date !== S.date;
     if (R.date) S.date = R.date;
     if (R.feast) { if (!S.liturgy || S.liturgy === S.feast) S.liturgy = R.feast; S.feast = R.feast; }
+    // 책 이름 없이 번호로 시작하면 작은등불
+    Object.keys(R.songs).forEach(k => { if (/^\d/.test(R.songs[k])) R.songs[k] = '작은등불 ' + R.songs[k]; });
     Object.assign(S.songs, R.songs);
     if (R.songs.meditation) S.medOn = true;
     $('#tb-date').value = S.date || '';
