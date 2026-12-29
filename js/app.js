@@ -627,7 +627,7 @@
     });
     el.addEventListener('input', () => {
       const r = el._r; let v = el.value;
-      if (r.cell && /\s/.test(v)) {
+      if (r.cell && !r.spaces && /\s/.test(v)) {
         // 띄어쓰기 = 다음 칸 (여러 음절을 한 번에 붙여넣어도 칸마다 나눔)
         const toks = v.split(/\s+/); if (toks[toks.length - 1] === '') toks.pop();
         const G = navList().filter(x => x.group === r.group);
@@ -644,7 +644,7 @@
         if (nx) setTimeout(() => focusKey(nx.key), 0);
         return;
       }
-      setPath(r.key, r.cell ? v.trim() : r.multi ? v : v.replace(/↵/g, '\n'));
+      setPath(r.key, r.cell ? (r.spaces ? v.replace(/^\s+/, '') : v.trim()) : r.multi ? v : v.replace(/↵/g, '\n'));
       panelDirty = true; changed();
     });
     el.addEventListener('keydown', e => {

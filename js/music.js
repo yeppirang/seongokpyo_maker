@@ -386,11 +386,11 @@
     // 한 줄에 다 들어가도록 크기 줄이기 (원본 레이아웃)
     if (opt.oneLine !== false) {
       const all = [...Array(REFRAIN.measures).keys()];
-      for (let k = 0; k < 12; k++) {
+      for (let k = 0; k < 30; k++) {
         const L = layoutMeteredSystem(notes, all, Object.assign({ sp, fs, key: opt.key, withTime: opt.withTime }, LO));
-        if (L.natural <= W - 2 || sp <= 5.4) break;
+        if (L.natural <= W - 2 || sp <= 4.6) break;
         const f = Math.max(0.9, (W - 2) / L.natural);
-        sp = Math.max(5.4, sp * f); fs = Math.max(11, fs * Math.sqrt(f));
+        sp = Math.max(4.6, sp * f); fs = Math.max(10.5, fs * Math.sqrt(f));
         setPre();
       }
     }
@@ -404,6 +404,7 @@
       else cur = trial;
     }
     if (cur.length) systems.push(cur);
+    if (opt.oneLine !== false) { systems.length = 0; systems.push([...Array(REFRAIN.measures).keys()]); }
     // 균형 맞추기: 2단이면 마디 수 비슷하게
     if (systems.length === 2) {
       const half = Math.ceil(REFRAIN.measures / 2);
@@ -719,7 +720,7 @@
         vis.forEach(({ n, i }, vi) => {
           if (i === leadIdx) {
             const t = lyricOf(n, ri), right = leadAtEnd ? leadEnd + 2 : n.x + n.hw / 2 - Math.max(textW(t, fs), fs) / 2 - fs * 0.1;
-            C.push({ key: r.path + '.lead', x: right, y: ly, w: Math.max(fs * 2.2, textW(leadOf(ri), fs) + 6), fs, align: 'right', cell: true, group: grp, hint: '이어짐', quiet: true });
+            C.push({ key: r.path + '.lead', x: right, y: ly, w: Math.max(fs * 2.2, textW(leadOf(ri), fs) + 6), fs, align: 'right', cell: true, spaces: true, group: grp, hint: '이어짐', quiet: true });
           }
           const nb = vis[vi + 1] ? vis[vi + 1].n.x : n.x + 2.5 * sp, pb = vi > 0 ? vis[vi - 1].n.x : n.x - 2.5 * sp;
           if (n.leftText || multi[i]) C.push({ key: r.path + '.cells.' + n.cell, x: n.x - 0.1 * sp, y: ly, w: Math.max(fs * 2, nb - n.x - 0.4 * sp), fs: n.leftText ? size : fs, align: 'left', cell: true, group: grp });
