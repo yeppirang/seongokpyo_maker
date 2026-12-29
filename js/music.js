@@ -637,8 +637,14 @@
       });
       return out.length ? out : [''];
     };
-    const rowsL = texts.map(tr => tr.map((t, k) => {
-      const w = colW[k] - 0.6 * sp;
+    // 마지막 낭송 칸: 이 줄에 '이어짐' 글자가 없거나 짧으면 그만큼 오른쪽 빈 곳까지 씀
+    const rowExtra = ri => {
+      if (!(leadAtEnd && leadW)) return 0;
+      const l = leadOf(ri);
+      return l ? Math.max(0, leadW - (textW(l, fs) + fs * 0.12)) : leadW + fs * 0.6 - 0.3 * sp;
+    };
+    const rowsL = texts.map((tr, ri) => tr.map((t, k) => {
+      const w = colW[k] - 0.6 * sp + (k === K - 1 ? rowExtra(ri) + fs * 0.3 : 0);
       const forced = t.split('\n').filter(x => x.trim()).length;
       if (forced <= 1 && textW(t, size) <= w) return { lines: [t], size };
       // 두 줄까지(직접 줄바꿈한 만큼은 허용): 넘치면 그 칸만 글자를 더 줄임

@@ -77,6 +77,12 @@
     const ws = words.map(wordSylls);
     let i = ws.length, take = [];
     while (i > 0 && take.length < n - 1) { i--; take = ws[i].concat(take); }
+    // '…하게 하소서'처럼 끝 단어가 세 음절 '-소서'면: 하 ~ 소 | 서 (꾸밈음 자리 유지), 남는 음절은 이어짐으로
+    const lastW = (words[words.length - 1] || '').replace(/[.,;:!?。]+$/u, '');
+    if (melismaPos != null && take.length > n - 1 && /^[가-힣]소서$/u.test(lastW)) {
+      const cells = take.slice(-(n - 1)); cells.splice(melismaPos, 0, '-');
+      return { rec: words.slice(0, i).join(' '), lead: take.slice(0, take.length - (n - 1)).join(''), cells };
+    }
     if (take.length === n - 1 && i > 0 && ws[i - 1].length === 1) { i--; take = ws[i].concat(take); }
     const recWords = words.slice(0, i);
     let cells, lead = '';
@@ -652,7 +658,10 @@
       if (e.isComposing) return;
       const r = el._r;
       const go = n => { if (n) { e.preventDefault(); focusKey(n.key); } };
-      if (e.key === 'Enter' && e.shiftKey && !r.multi && !r.cell) { e.preventDefault(); insertBreak(el); return; }
+      if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !r.multi && !r.cell && (e.shiftKey || /\.(rec\d?|cells\.0)$/.test(r.key) && /^(alleluia|psalm)\./.test(r.key) && !r.grid)) {
+        if (e.isComposing || e.keyCode === 229) { el.addEventListener('compositionend', () => setTimeout(() => insertBreak(el), 0), { once: true }); return; }
+        e.preventDefault(); insertBreak(el); return;
+      }
       if (e.key === 'Tab') go(neighbor(r, e.shiftKey ? -1 : 1, false));
       else if (e.key === 'Enter' && !(r.multi && !e.ctrlKey && !e.metaKey)) go(neighbor(r, 1, false));
       else if (e.key === 'Escape') el.blur();
