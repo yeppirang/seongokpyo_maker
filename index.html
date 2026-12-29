@@ -5,13 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>청년미사 성가 선곡표 만들기</title>
 <meta name="description" content="청년미사 성가 선곡표와 화답송·복음환호송 악보를 입력만으로 만드는 웹 도구">
-<link rel="stylesheet" href="css/style.css?v=202612231514">
+<link rel="stylesheet" href="css/style.css?v=202612291811">
 </head>
 <body data-tab="edit">
 <header class="topbar">
   <div class="brand">선곡표 만들기</div>
   <label class="tb">날짜 <input id="tb-date" type="date"></label>
   <button id="btn-missa" title="굿뉴스 매일미사 내용으로 채우기">매일미사 불러오기</button>
+  <button id="btn-songs" title="날짜·축일·성가 목록을 붙여넣어 한 번에 채우기">선곡 붙여넣기</button>
   <label class="tb">전례색 <select id="tb-color"><option>백</option><option>녹</option><option>자</option><option>홍</option><option>장미</option><option value="">없음</option></select></label>
   <div class="actions">
     <button id="btn-undo" class="icon" title="되돌리기 (Ctrl/⌘+Z)" aria-label="되돌리기" disabled>↶</button>
@@ -40,6 +41,15 @@
     <div id="pages"></div>
   </section>
 </main>
+<dialog id="songs-dlg">
+  <form method="dialog" class="dlg">
+    <h3>선곡 붙여넣기</h3>
+    <p class="hint">카톡 공지처럼 쓰면 돼요. 첫 줄은 날짜와 축일, 다음 줄부터 <b>입·봉·성·특·파</b> (입당·봉헌·영성체·묵상곡(특송)·파견도 돼요). 없는 줄은 그대로 둬요.</p>
+    <textarea id="songs-text" rows="8" placeholder="1/1 천주의 성모 마리아 대축일&#10;입 - 366 자모신 마리아&#10;봉 - 240 사랑의 어머니&#10;성 - 246 사랑하올 어머니&#10;특 - 천주의 성모 마리아&#10;파 - 268 성모님"></textarea>
+    <div id="songs-sum" class="missa-sum"></div>
+    <div class="btnrow"><button id="songs-apply" class="primary" value="apply">채우기</button><button value="cancel">닫기</button></div>
+  </form>
+</dialog>
 <dialog id="missa-dlg">
   <form method="dialog" class="dlg">
     <h3>굿뉴스 매일미사에서 불러오기</h3>
@@ -61,10 +71,10 @@
     <div class="btnrow"><button id="missa-apply" class="primary" value="apply">채우기</button><button value="cancel">닫기</button></div>
   </form>
 </dialog>
-<script src="js/glyphs.js?v=202612231514"></script>
-<script src="js/music.js?v=202612231514"></script>
-<script src="js/page.js?v=202612231514"></script>
-<script src="js/missa.js?v=202612231514"></script>
-<script src="js/app.js?v=202612231514"></script>
+<script src="js/glyphs.js?v=202612291811"></script>
+<script src="js/music.js?v=202612291811"></script>
+<script src="js/page.js?v=202612291811"></script>
+<script src="js/missa.js?v=202612291811"></script>
+<script src="js/app.js?v=202612291811"></script>
 </body>
 </html>

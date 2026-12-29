@@ -774,6 +774,57 @@
     buildEditor(); changed(true); renderPages();
   }
 
+  /* ================= 선곡 붙여넣기 ("1/1 축일" + "입 - 366 …" 줄) ================= */
+  const SONG_KEYS = [
+    [/^(입당?|입장)$/, 'entrance'], [/^(봉헌?|예물)$/, 'offertory'],
+    [/^(성체?|영성체|영)$/, 'communion'], [/^(특송?|묵상곡?|묵|특별)$/, 'meditation'], [/^(파견?|퇴장)$/, 'recessional']
+  ];
+  function parseSongs(text) {
+    const R = { songs: {} };
+    const base = S.date ? new Date(S.date + 'T00:00') : new Date();
+    text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
+      const m = line.match(/^([가-힣]{1,3})\s*(?:[-–—:：.)]\s*|\s+)(.+)$/);
+      const key = m && (SONG_KEYS.find(([re]) => re.test(m[1])) || [])[1];
+      if (key) { R.songs[key] = m[2].trim(); return; }
+      const d = line.match(/^(?:(\d{4})[.\/-])?\s*(\d{1,2})\s*[\/.월-]\s*(\d{1,2})\s*일?\.?\s*(?:\([^)]*\))?\s*(.*)$/);
+      if (d && !R.date) {
+        let y = d[1] ? +d[1] : base.getFullYear();
+        const mo = +d[2], dd = +d[3];
+        if (!d[1]) {  // 연도 없으면 지금 날짜에서 가장 가까운 쪽 (12월 → 1월이면 다음 해)
+          const cand = [y - 1, y, y + 1].map(yy => new Date(yy, mo - 1, dd));
+          cand.sort((a, b) => Math.abs(a - base) - Math.abs(b - base)); y = cand[0].getFullYear();
+        }
+        R.date = `${y}-${String(mo).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        if (d[4].trim()) R.feast = d[4].trim();
+        return;
+      }
+      if (!R.feast && !R.date && !/\d{2,}/.test(line)) R.feast = line;
+    });
+    return R;
+  }
+  function songSummary(R) {
+    const out = [];
+    if (R.date) out.push('날짜 ' + fmtDate(R.date).full);
+    if (R.feast) out.push('축일 ' + R.feast);
+    SONG_ROWS.forEach(([k, l]) => { if (R.songs[k]) out.push(l.replace(/\s+/g, '') + ': ' + R.songs[k]); });
+    return out.length ? '✓ ' + out.join(' / ') : '';
+  }
+  function applySongs(R) {
+    flushHistory();
+    const dateChanged = R.date && R.date !== S.date;
+    if (R.date) S.date = R.date;
+    if (R.feast) { if (!S.liturgy || S.liturgy === S.feast) S.liturgy = R.feast; S.feast = R.feast; }
+    Object.assign(S.songs, R.songs);
+    if (R.songs.meditation) S.medOn = true;
+    $('#tb-date').value = S.date || '';
+    buildEditor(); changed(true); renderPages();
+    if (dateChanged) {
+      const b = $('#missa-banner');
+      b.innerHTML = ''; b.append(fmtDate(S.date).full + ' 독서·화답송·복음도 굿뉴스 매일미사에서 가져올까요?', h('button', { type: 'button', onclick: openMissa }, '불러오기'));
+      b.hidden = false;
+    }
+  }
+
   /* ================= 공유 링크 (내용을 주소 #s= 뒤에 압축해서 담음, 서버 없음) ================= */
   const b64u = {
     enc: bytes => { let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); }); return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); },
@@ -927,6 +978,9 @@
       b.hidden = false;
     });
     $('#btn-missa').addEventListener('click', openMissa);
+    $('#btn-songs').addEventListener('click', () => { $('#songs-text').value = ''; $('#songs-sum').textContent = ''; $('#songs-dlg').showModal(); $('#songs-text').focus(); });
+    $('#songs-text').addEventListener('input', () => { $('#songs-sum').textContent = songSummary(parseSongs($('#songs-text').value)); });
+    $('#songs-apply').addEventListener('click', () => applySongs(parseSongs($('#songs-text').value)));
     $('#missa-text').addEventListener('input', () => { $('#missa-sum').textContent = summarize(Missa.parse($('#missa-text').value)); });
     $('#missa-apply').addEventListener('click', e => {
       const R = Missa.parse($('#missa-text').value);
