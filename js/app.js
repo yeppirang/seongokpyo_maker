@@ -828,6 +828,8 @@
     Object.keys(R.songs).forEach(k => { if (/^\d/.test(R.songs[k])) R.songs[k] = '작은등불 ' + R.songs[k]; });
     Object.assign(S.songs, R.songs);
     if (R.songs.meditation) S.medOn = true;
+    // 목록 전체를 붙여넣었는데(입당·파견 등 2줄 이상) 특송이 없으면 묵상곡 칸은 없앰
+    else if (Object.keys(R.songs).length >= 2) { S.songs.meditation = ''; S.medOn = false; }
     $('#tb-date').value = S.date || '';
     buildEditor(); changed(true); renderPages();
     if (dateChanged) {
